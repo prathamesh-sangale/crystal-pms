@@ -113,7 +113,7 @@ export const NAV: NavGroup[] = [
         label: 'System Guide',
         icon: 'info',
         title: 'System Guide',
-        description: 'How to use Crystal PMS, in plain language — a six-step walkthrough plus answers to every common question.',
+        description: 'How to use Crystal PMS — step-by-step guides on real screens with numbered points, plus answers to common questions.',
       },
     ],
   },

@@ -9,6 +9,7 @@ import type { MockContainer } from '../../lib/mockV2';
 import { navForUser, navItemFor, type NavGroup } from '../../lib/nav';
 import { useTheme } from '../../lib/theme';
 import { useV2Data } from '../../lib/v2Store';
+import { SCREEN_GUIDES } from '../../screens/v2/guide/screenGuides';
 import { Button, IconButton } from '../crystal/Button';
 import { Avatar } from '../crystal/Data';
 import { useToast } from '../crystal/Feedback';
@@ -17,6 +18,7 @@ import { ConfirmDialog, Menu, type MenuItem, NavSheet } from '../crystal/Overlay
 import { GateFormDialog } from '../v2/GateFormDialog';
 import { ChangePasswordDialog } from './ChangePasswordDialog';
 import { CommandPalette } from './CommandPalette';
+import { GuideButton } from './GuideButton';
 
 /**
  * The frame.
@@ -347,6 +349,11 @@ export function AppShell(): React.ReactElement {
               <div className="pagehead-text">
                 <h1>{current.title}</h1>
               </div>
+              {SCREEN_GUIDES[current.to] && (
+                <div className="pagehead-actions">
+                  <GuideButton topics={SCREEN_GUIDES[current.to]!} />
+                </div>
+              )}
             </div>
           )}
           <Outlet />

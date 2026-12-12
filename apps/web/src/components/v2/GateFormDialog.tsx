@@ -19,6 +19,7 @@ import { api, RequestError, type ImsMatch, type OmsOrder } from '../../lib/api';
 import { cx } from '../../lib/cx';
 import { syncGateEntryToLegacy } from '../../lib/legacySync';
 import { istDay } from '../../lib/istDate';
+import { GuideButton } from '../app/GuideButton';
 import { Button } from '../crystal/Button';
 import { useToast } from '../crystal/Feedback';
 import { CheckboxField, Field } from '../crystal/Form';
@@ -470,8 +471,8 @@ export function GateFormDialog({
     setImsApplied(match);
   };
 
-  const checkIms = async (overrideId?: string): Promise<void> => {
-    const trimmed = (overrideId ?? id).trim();
+  const checkIms = async (): Promise<void> => {
+    const trimmed = id.trim();
     if (!trimmed) return;
     setImsStatus('loading');
     setImsApplied(null);
@@ -888,6 +889,7 @@ export function GateFormDialog({
       title={isOut ? 'Gate out' : 'New arrival — gate in'}
       subtitle={isOut && container ? <span className="mono">{container.id}</span> : undefined}
       size="lg"
+      headerActions={<GuideButton topics={[isOut ? 'gate-out' : 'gate-in']} newTabLink />}
       footer={
         isOut ? (
           <>

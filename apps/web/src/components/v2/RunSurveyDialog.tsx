@@ -13,6 +13,7 @@ import {
   type MockTask,
   type SectionKind,
 } from '../../lib/mockV2';
+import { GuideButton } from '../app/GuideButton';
 import { Button } from '../crystal/Button';
 import { useToast } from '../crystal/Feedback';
 import { CheckboxField, Field } from '../crystal/Form';
@@ -302,6 +303,7 @@ export function RunSurveyDialog({
       title={step === 'assessment' ? 'Run survey' : 'Survey result'}
       subtitle={container ? <span className="mono">{container.id}</span> : undefined}
       size="lg"
+      headerActions={<GuideButton topics={['survey']} newTabLink />}
       footer={
         step === 'assessment' ? (
           <>

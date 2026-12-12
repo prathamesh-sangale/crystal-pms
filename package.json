@@ -27,6 +27,7 @@
     "typecheck": "tsc -b packages/shared apps/api apps/web",
     "lint": "eslint . --max-warnings 0",
     "lint:css": "stylelint \"apps/web/src/**/*.css\"",
+    "guide:shots": "npm run build -w @pms/web && node tools/guide-shots/capture.mjs",
     "verify": "npm run typecheck && npm run lint && npm run lint:css && npm run test"
   },
   "devDependencies": {
