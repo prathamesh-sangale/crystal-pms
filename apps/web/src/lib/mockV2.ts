@@ -52,7 +52,7 @@ export interface MockWorker {
   notes: string;
 }
 
-export type SectionKind = 'painting' | 'pti' | 'cleaning' | 'all_rounder' | 'sailing';
+export type SectionKind = 'painting' | 'pti' | 'cleaning' | 'all_rounder' | 'sailing' | 'washing' | 'painting_placement';
 
 /** The stage's own display name — kept distinct from WORKER_TYPE_LABELS on
  * purpose: "Repairment" is the stage physical repair work happens at, done
@@ -65,14 +65,23 @@ export const SECTION_LABELS: Record<SectionKind, string> = {
   cleaning: 'Cleaning',
   all_rounder: 'Repairment',
   sailing: 'Sailing Crew',
+  washing: 'Washing',
+  painting_placement: 'Painting Placement',
 };
 
+// washing/painting_placement have no worker role of their own -- work here
+// isn't restricted by designation (any active worker can be assigned, same
+// as everywhere else), so this is only ever read as the Assign menu's title
+// label, never an eligibility filter (see ContainerDetailDrawer's own note
+// on `ownerType`). Picked the closest existing trade purely for that label.
 export const SECTION_OWNER_TYPE: Record<SectionKind, WorkerType> = {
   painting: 'painter',
   pti: 'technician',
   cleaning: 'cleaner',
   all_rounder: 'all_rounder',
   sailing: 'sailing_crew',
+  washing: 'cleaner',
+  painting_placement: 'painter',
 };
 
 export type TaskState = 'pending' | 'running' | 'done' | 'na';
@@ -720,6 +729,8 @@ export function recommendedSurveySections(
     cleaning: a.cleaningRequired,
     all_rounder: needsRepair,
     sailing: false,
+    washing: false,
+    painting_placement: false,
   };
 }
 
@@ -757,7 +768,12 @@ export function surveySectionTasks(
         ? tasks
         : [{ key: 'other', label: 'Repairment (reason not specified)', workerId: null, state: 'pending', startedAt: null, elapsedSec: 0, estHrs: 2, site: null }];
     }
+    // Sailing/Washing/Painting Placement are never auto-generated from the
+    // survey -- added afterward, ad hoc (Sailing via AssignWorkDialog's "Add
+    // a new task", the other two via ContainerDetailDrawer's "Add a stage").
     case 'sailing':
+    case 'washing':
+    case 'painting_placement':
       return [];
   }
 }
@@ -1114,7 +1130,7 @@ export interface SectionLoad {
 }
 
 export function sectionLoad(containers: MockContainer[]): SectionLoad[] {
-  const kinds: SectionKind[] = ['painting', 'pti', 'cleaning', 'all_rounder', 'sailing'];
+  const kinds: SectionKind[] = ['painting', 'pti', 'cleaning', 'all_rounder', 'sailing', 'washing', 'painting_placement'];
   return kinds.map((kind) => {
     const openTasks = containers
       .flatMap((c) => c.sections.filter((s) => s.kind === kind))
@@ -1139,7 +1155,7 @@ export interface SectionContainerCounts {
 /** How many containers sit at each stage, not how many tasks — the "how many
  * are in process vs. still in line" breakdown for the admin's overview. */
 export function sectionContainerCounts(containers: MockContainer[]): SectionContainerCounts[] {
-  const kinds: SectionKind[] = ['painting', 'pti', 'cleaning', 'all_rounder', 'sailing'];
+  const kinds: SectionKind[] = ['painting', 'pti', 'cleaning', 'all_rounder', 'sailing', 'washing', 'painting_placement'];
   return kinds.map((kind) => {
     let inProcess = 0;
     let inLine = 0;
@@ -1165,7 +1181,7 @@ export interface SectionTurnaround {
  * (`elapsedSec`, not the `estHrs` guess) — the yard report's "how long does
  * this really take" number. */
 export function sectionTurnaround(containers: MockContainer[]): SectionTurnaround[] {
-  const kinds: SectionKind[] = ['painting', 'pti', 'cleaning', 'all_rounder', 'sailing'];
+  const kinds: SectionKind[] = ['painting', 'pti', 'cleaning', 'all_rounder', 'sailing', 'washing', 'painting_placement'];
   return kinds.map((kind) => {
     const doneTasks = containers
       .flatMap((c) => c.sections.filter((s) => s.kind === kind))

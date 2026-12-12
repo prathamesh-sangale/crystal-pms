@@ -52,7 +52,15 @@ export interface SurveyDraftData {
   sections: Record<SectionKind, boolean>;
 }
 
-const BLANK_SECTIONS: Record<SectionKind, boolean> = { painting: false, pti: false, cleaning: false, all_rounder: false, sailing: false };
+const BLANK_SECTIONS: Record<SectionKind, boolean> = {
+  painting: false,
+  pti: false,
+  cleaning: false,
+  all_rounder: false,
+  sailing: false,
+  washing: false,
+  painting_placement: false,
+};
 
 /** The Expected Qty column's starting values for a brand-new survey — a
  * plain string copy of `CABIN_FITTING_EXPECTED_QTY`, since the column is a

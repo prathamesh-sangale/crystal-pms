@@ -13,6 +13,8 @@ const SECTION_SHORT: Record<SectionKind, string> = {
   cleaning: 'CL',
   all_rounder: 'RP',
   sailing: 'SC',
+  washing: 'WA',
+  painting_placement: 'PP',
 };
 
 /**

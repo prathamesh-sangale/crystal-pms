@@ -2,6 +2,7 @@ import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { isScheduledFor, offsetDate, overallStatus, tasksForWorker, WORKER_TYPE_LABELS, WORKER_TYPES, type MockContainer, type MockWorker, type WorkerType } from '../../lib/mockV2';
+import { useDetailParam } from '../../lib/useDetailParam';
 import { useV2Data } from '../../lib/v2Store';
 import { AssignWorkDialog } from '../../components/v2/AssignWorkDialog';
 import { WorkerDetailDrawer } from '../../components/v2/WorkerDetailDrawer';
@@ -29,7 +30,10 @@ export function WorkerRoster(): React.ReactElement {
   const [displayMode, setDisplayMode] = useState<DisplayMode>('cards');
   const [addOpen, setAddOpen] = useState(false);
   const [draft, setDraft] = useState(EMPTY_DRAFT);
-  const [openId, setOpenId] = useState<string | null>(null);
+  // URL-backed, not local state: opening the worker drawer pushes a
+  // history entry, so Back closes it (or reopens it) instead of leaving
+  // the roster for whatever screen was visited before it.
+  const [openId, setOpenId] = useDetailParam('worker');
   // Assigning directly from a roster row — no need to open the full profile
   // drawer first, same as the crew table on Live Board.
   const [assignWorkerId, setAssignWorkerId] = useState<string | null>(null);

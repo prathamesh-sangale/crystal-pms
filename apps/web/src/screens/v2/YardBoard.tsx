@@ -1,6 +1,7 @@
 import { createColumnHelper } from '@tanstack/react-table';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../lib/auth';
+import { useDetailParam } from '../../lib/useDetailParam';
 import { ContainerDetailDrawer } from '../../components/v2/ContainerDetailDrawer';
 import { ImsQuickAddDialog } from '../../components/v2/ImsQuickAddDialog';
 import type { SurveyDraftData } from '../../components/v2/RunSurveyDialog';
@@ -108,8 +109,12 @@ export function YardBoard(): React.ReactElement {
     discardDraft,
     setPriority,
     gateOut,
+    addTask,
   } = useV2Data();
-  const [openId, setOpenId] = useState<string | null>(null);
+  // URL-backed, not local state: opening a container's drawer pushes a
+  // history entry, so Back closes it (or reopens it) instead of leaving
+  // the board for whatever screen happened to be visited before it.
+  const [openId, setOpenId] = useDetailParam('container');
   const [filter, setFilter] = useState<Filter>('all');
   const [displayMode, setDisplayMode] = useState<DisplayMode>('cards');
   const [imsQuickAddOpen, setImsQuickAddOpen] = useState(false);
@@ -157,7 +162,7 @@ export function YardBoard(): React.ReactElement {
       setOpenId(pendingOpenId);
       clearPendingOpen();
     }
-  }, [pendingOpenId, containers, clearPendingOpen]);
+  }, [pendingOpenId, containers, clearPendingOpen, setOpenId]);
 
   const counts = useMemo(() => {
     let survey = 0;
@@ -548,6 +553,7 @@ export function YardBoard(): React.ReactElement {
         onDiscardSurveyDraft={discardDraft}
         onSetPriority={setPriority}
         onGateOut={gateOut}
+        onAddTask={addTask}
       />
 
       <ImsQuickAddDialog open={imsQuickAddOpen} onOpenChange={setImsQuickAddOpen} />

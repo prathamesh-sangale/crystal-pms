@@ -1,5 +1,6 @@
 import { createColumnHelper } from '@tanstack/react-table';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api, type ImsMatch } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import {
@@ -610,8 +611,12 @@ export function LiveBoard(): React.ReactElement {
   // search, which jumps away from the board entirely. Matches the same way
   // the palette does (id + typeCode), just without leaving this screen.
   const [searchQuery, setSearchQuery] = useState('');
-  const [openContainerId, setOpenContainerId] = useState<string | null>(null);
-  const [openWorkerId, setOpenWorkerId] = useState<string | null>(null);
+  // URL-backed (not local state): opening either drawer pushes a history
+  // entry, so Back closes it (or reopens whichever one was open before)
+  // instead of leaving the board for whatever screen was visited before it.
+  const [drawerParams, setDrawerParams] = useSearchParams();
+  const openContainerId = drawerParams.get('container');
+  const openWorkerId = drawerParams.get('worker');
   const todayStr = useMemo(() => istToday(), []);
   // "By crew" is the daily roster — defaults to today, same as the rest of
   // the app's "what's happening right now" screens, but a plain date field
@@ -659,14 +664,36 @@ export function LiveBoard(): React.ReactElement {
 
   // The two drawers are mutually exclusive — opening one always closes the
   // other, so switching views never leaves a stale drawer open underneath.
+  // Both params change in one setSearchParams call so this is a single
+  // history entry, not two.
   const handleOpenContainer = (id: string): void => {
-    setOpenWorkerId(null);
-    setOpenContainerId(id);
+    setDrawerParams((prev) => {
+      const params = new URLSearchParams(prev);
+      params.delete('worker');
+      params.set('container', id);
+      return params;
+    });
   };
   const handleOpenWorker = (id: string): void => {
-    setOpenContainerId(null);
-    setOpenWorkerId(id);
+    setDrawerParams((prev) => {
+      const params = new URLSearchParams(prev);
+      params.delete('container');
+      params.set('worker', id);
+      return params;
+    });
   };
+  const closeContainerDrawer = (): void =>
+    setDrawerParams((prev) => {
+      const params = new URLSearchParams(prev);
+      params.delete('container');
+      return params;
+    });
+  const closeWorkerDrawer = (): void =>
+    setDrawerParams((prev) => {
+      const params = new URLSearchParams(prev);
+      params.delete('worker');
+      return params;
+    });
 
   const openOnly = (r: LiveTask): boolean => r.task.state !== 'na' && r.task.state !== 'done';
   // Every open task, from every section, with its container's product
@@ -1183,7 +1210,7 @@ export function LiveBoard(): React.ReactElement {
         container={openContainer}
         workers={workers}
         containers={containers}
-        onOpenChange={(next) => !next && setOpenContainerId(null)}
+        onOpenChange={(next) => !next && closeContainerDrawer()}
         onStart={startTask}
         onStop={stopTask}
         onCancel={cancelTask}
@@ -1194,11 +1221,12 @@ export function LiveBoard(): React.ReactElement {
         onMarkReady={markReady}
         onSetPriority={setPriority}
         onGateOut={gateOut}
+        onAddTask={addTask}
       />
       <WorkerDetailDrawer
         worker={openWorker}
         containers={containers}
-        onOpenChange={(next) => !next && setOpenWorkerId(null)}
+        onOpenChange={(next) => !next && closeWorkerDrawer()}
         onToggleActive={toggleWorkerActive}
         onUpdateWorker={updateWorker}
         onRemoveWorker={removeWorker}
