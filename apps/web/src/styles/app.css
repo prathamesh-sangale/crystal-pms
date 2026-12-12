@@ -1264,11 +1264,13 @@ input[type="time"] {
   gap: var(--s-4);
 }
 
-.guide-intro {
-  font-size: 13px;
-  line-height: 1.55;
-  color: var(--text-2);
+.guide-toc-note {
   margin: 0;
+  padding: var(--s-3) var(--s-2) 0;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-3);
 }
 
 /* Docs layout: the guides listed down the left, the chosen one filling the
@@ -1285,13 +1287,21 @@ input[type="time"] {
   top: 76px;
   max-height: calc(100dvh - 92px);
   overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-4);
   padding: var(--s-3);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
+}
+
+.guide-toc-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+/* Narrow screens only: the whole list folds into this one button. */
+.guide-toc-toggle {
+  display: none;
 }
 
 .guide-toc-group {
@@ -1388,7 +1398,7 @@ input[type="time"] {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
-  padding: var(--s-5);
+  padding: var(--s-4) var(--s-5);
 }
 
 .guide-eyebrow {
@@ -1413,31 +1423,30 @@ input[type="time"] {
 }
 
 .guide-lede {
-  font-size: 14px;
-  line-height: 1.6;
+  font-size: 13.5px;
+  line-height: 1.55;
   color: var(--text-2);
-  max-width: 72ch;
+  max-width: 80ch;
   margin: 0;
 }
 
 .guide-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s-2);
-  margin-top: var(--s-3);
+  gap: 6px;
 }
 
 .guide-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
+  gap: 5px;
+  font-size: 11.5px;
   font-weight: 600;
   color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-full);
-  padding: 6px 12px;
+  padding: 3px 10px;
 }
 
 .guide-group-label {
@@ -1519,13 +1528,27 @@ input[type="time"] {
   gap: var(--s-4);
 }
 
+.guide-topic-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Title and its chips share one row. */
+.guide-topic-titlerow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+}
+
 .guide-topic-title {
   font-family: var(--f-display);
   font-weight: 800;
-  font-size: 24px;
-  letter-spacing: -0.5px;
-  line-height: 1.15;
-  margin: var(--s-2) 0;
+  font-size: 22px;
+  letter-spacing: -0.4px;
+  line-height: 1.2;
+  margin: 0;
   color: var(--text);
 }
 
@@ -1533,7 +1556,7 @@ input[type="time"] {
   border-left: 4px solid var(--accent);
   background: var(--accent-soft);
   border-radius: 0 var(--r-md) var(--r-md) 0;
-  padding: var(--s-4) var(--s-5);
+  padding: var(--s-3) var(--s-4);
   max-width: 760px;
 }
 
@@ -1558,53 +1581,68 @@ input[type="time"] {
 
 .guide-step {
   border-top: 1px solid var(--line);
-  padding-top: var(--s-5);
+  padding-top: var(--s-4);
 }
 
+/* The guide's own header already separates the first step. */
+.guide-step:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* Number, title and label on one line; the step's sentence under it. */
 .guide-stephead {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
-  gap: var(--s-3);
-  margin-bottom: var(--s-4);
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: var(--s-2);
+  align-items: baseline;
+  margin-bottom: var(--s-3);
 }
 
 .guide-stepnum {
   font-family: var(--f-mono);
   font-weight: 800;
-  font-size: 26px;
-  line-height: 1;
+  font-size: 18px;
+  line-height: 1.3;
   color: var(--amber-c);
+}
+
+.guide-steptitle-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--s-2);
 }
 
 .guide-steptab {
   display: inline-block;
   font-family: var(--f-mono);
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--accent);
   background: var(--accent-soft);
   border: 1px solid var(--line);
   border-radius: var(--r-full);
-  padding: 2px 10px;
-  margin-bottom: var(--s-2);
+  padding: 1px 8px;
 }
 
 .guide-steptitle {
   font-family: var(--f-display);
   font-weight: 800;
-  font-size: 18px;
-  margin: 0 0 var(--s-1);
+  font-size: 16px;
+  line-height: 1.3;
+  margin: 0;
   color: var(--text);
 }
 
 .guide-stepbody {
-  font-size: 13.5px;
-  line-height: 1.6;
+  font-size: 13px;
+  line-height: 1.55;
   color: var(--text-2);
-  max-width: 66ch;
-  margin: 0;
+  max-width: 80ch;
+  margin: 2px 0 0;
 }
 
 /* A screenshot and its numbered points, side by side; --shot-w (set inline)
@@ -2001,7 +2039,39 @@ input[type="time"] {
   .guide-toc {
     position: static;
     max-height: none;
+    padding: var(--s-1);
+  }
+
+  .guide-toc-toggle {
+    display: flex;
+    align-items: center;
     gap: var(--s-2);
+    width: 100%;
+    padding: var(--s-2);
+    border: 0;
+    border-radius: var(--r-md);
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .guide-toc-toggle-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .guide-toc-body {
+    display: none;
+    gap: var(--s-2);
+    padding: 0 var(--s-2) var(--s-2);
+  }
+
+  .guide-toc[data-open='true'] .guide-toc-body {
+    display: flex;
   }
 
   .guide-toc-list {
@@ -2062,13 +2132,5 @@ input[type="time"] {
 
     /* The top bar wraps to two rows on a phone. */
     scroll-margin-top: 132px;
-  }
-
-  .guide-stephead {
-    grid-template-columns: 36px minmax(0, 1fr);
-  }
-
-  .guide-stepnum {
-    font-size: 22px;
   }
 }

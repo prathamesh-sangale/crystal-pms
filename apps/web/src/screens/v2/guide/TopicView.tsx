@@ -16,25 +16,22 @@ export function TopicView({ topic, compact = false }: { topic: GuideTopic; compa
   return (
     <article className="guide-topic" aria-label={topic.title}>
       <header className="guide-topic-head">
-        {!compact && (
-          <>
-            <div className="guide-eyebrow">PMS · {topic.group === 'workflow' ? 'Workflow' : 'Screen guide'}</div>
-            <h2 className="guide-topic-title">{topic.title}</h2>
-          </>
-        )}
-        <p className="guide-lede">{topic.intro}</p>
-        <div className="guide-chips">
-          {topic.where && (
+        <div className="guide-topic-titlerow">
+          {!compact && <h2 className="guide-topic-title">{topic.title}</h2>}
+          <div className="guide-chips">
+            {topic.where && (
+              <span className="guide-chip">
+                <Icon name="pin" size="sm" />
+                {topic.where}
+              </span>
+            )}
             <span className="guide-chip">
-              <Icon name="pin" size="sm" />
-              {topic.where}
+              <Icon name="list" size="sm" />
+              {topic.steps.length} step{topic.steps.length === 1 ? '' : 's'}
             </span>
-          )}
-          <span className="guide-chip">
-            <Icon name="list" size="sm" />
-            {topic.steps.length} step{topic.steps.length === 1 ? '' : 's'}
-          </span>
+          </div>
         </div>
+        <p className="guide-lede">{topic.intro}</p>
       </header>
 
       {topic.before && <BeforeYouStart items={topic.before} />}

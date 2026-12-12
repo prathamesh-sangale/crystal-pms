@@ -35,7 +35,6 @@ function Faq(): React.ReactElement {
 
   return (
     <div className="stack">
-      <div className="guide-eyebrow">PMS · Questions</div>
       <h2 className="guide-topic-title">Questions &amp; answers</h2>
       <InputWithIcon
         icon="search"
@@ -88,8 +87,12 @@ export function Guide(): React.ReactElement {
   const active = findTopic(requested) ?? findTopic(DEFAULT_TOPIC)!;
   const activeId = showFaq ? FAQ_ID : active.id;
   const mainRef = useRef<HTMLDivElement>(null);
+  // Only matters on a narrow screen, where the list of guides collapses to
+  // one button; beside the guide on a wide one it is always shown.
+  const [tocOpen, setTocOpen] = useState(false);
 
   const select = (id: string): void => {
+    setTocOpen(false);
     setParams((prev) => {
       const next = new URLSearchParams(prev);
       next.set('topic', id);
@@ -104,63 +107,69 @@ export function Guide(): React.ReactElement {
 
   return (
     <div className="guide">
-      <p className="guide-intro">
-        Real PMS screens, with the parts that matter numbered — the points beside each one say what to do there.{' '}
-        <span className="subtle">
-          {TOPICS.length} guides · {Object.keys(GUIDE_SHOTS).length} screens · click any screen to see it full size · every
-          screen also has its own Guide button.
-        </span>
-      </p>
-
       <div className="guide-layout">
-        <nav className="guide-toc" aria-label="Guides">
-          <div className="guide-toc-group">
-            <div className="guide-group-label">A container&rsquo;s journey</div>
-            <ol className="guide-toc-list guide-toc-journey">
-              {JOURNEY.map(({ topic: id, alt }) => {
-                const topic = findTopic(id);
-                if (!topic) return null;
-                if (!alt) step += 1;
-                return (
-                  <li key={id}>
-                    <button
-                      type="button"
-                      className={cx('guide-toc-item', alt && 'alt')}
-                      aria-current={activeId === id ? 'page' : undefined}
-                      onClick={() => select(id)}
-                    >
-                      <span className="guide-toc-num">{alt ? 'or' : step}</span>
-                      <span className="guide-toc-text">{topic.title}</span>
+        <nav className="guide-toc" aria-label="Guides" data-open={tocOpen}>
+          <button type="button" className="guide-toc-toggle" aria-expanded={tocOpen} onClick={() => setTocOpen((open) => !open)}>
+            <Icon name="list" size="sm" />
+            <span className="guide-toc-toggle-text">
+              Guides <span className="subtle">·</span> {showFaq ? 'Questions & answers' : active.title}
+            </span>
+            <Icon name={tocOpen ? 'chev-up' : 'chev-down'} size="sm" />
+          </button>
+
+          <div className="guide-toc-body">
+            <div className="guide-toc-group">
+              <div className="guide-group-label">A container&rsquo;s journey</div>
+              <ol className="guide-toc-list guide-toc-journey">
+                {JOURNEY.map(({ topic: id, alt }) => {
+                  const topic = findTopic(id);
+                  if (!topic) return null;
+                  if (!alt) step += 1;
+                  return (
+                    <li key={id}>
+                      <button
+                        type="button"
+                        className={cx('guide-toc-item', alt && 'alt')}
+                        aria-current={activeId === id ? 'page' : undefined}
+                        onClick={() => select(id)}
+                      >
+                        <span className="guide-toc-num">{alt ? 'or' : step}</span>
+                        <span className="guide-toc-text">{topic.title}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+
+            <div className="guide-toc-group">
+              <div className="guide-group-label">Screen by screen</div>
+              <ul className="guide-toc-list">
+                {TOPICS.filter((t) => t.group === 'screens').map((t) => (
+                  <li key={t.id}>
+                    <button type="button" className="guide-toc-item" aria-current={activeId === t.id ? 'page' : undefined} onClick={() => select(t.id)}>
+                      <Icon name={t.icon} size="sm" />
+                      <span className="guide-toc-text">{t.title}</span>
                     </button>
                   </li>
-                );
-              })}
-            </ol>
-          </div>
+                ))}
+              </ul>
+            </div>
 
-          <div className="guide-toc-group">
-            <div className="guide-group-label">Screen by screen</div>
-            <ul className="guide-toc-list">
-              {TOPICS.filter((t) => t.group === 'screens').map((t) => (
-                <li key={t.id}>
-                  <button type="button" className="guide-toc-item" aria-current={activeId === t.id ? 'page' : undefined} onClick={() => select(t.id)}>
-                    <Icon name={t.icon} size="sm" />
-                    <span className="guide-toc-text">{t.title}</span>
+            <div className="guide-toc-group">
+              <ul className="guide-toc-list">
+                <li>
+                  <button type="button" className="guide-toc-item" aria-current={showFaq ? 'page' : undefined} onClick={() => select(FAQ_ID)}>
+                    <Icon name="info" size="sm" />
+                    <span className="guide-toc-text">Questions &amp; answers</span>
                   </button>
                 </li>
-              ))}
-            </ul>
-          </div>
+              </ul>
+            </div>
 
-          <div className="guide-toc-group">
-            <ul className="guide-toc-list">
-              <li>
-                <button type="button" className="guide-toc-item" aria-current={showFaq ? 'page' : undefined} onClick={() => select(FAQ_ID)}>
-                  <Icon name="info" size="sm" />
-                  <span className="guide-toc-text">Questions &amp; answers</span>
-                </button>
-              </li>
-            </ul>
+            <p className="guide-toc-note">
+              {Object.keys(GUIDE_SHOTS).length} real screens. Point at a number to see what it means; click a screen to see it full size.
+            </p>
           </div>
         </nav>
 

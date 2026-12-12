@@ -234,8 +234,10 @@ export function StepHead({
         {String(n).padStart(2, '0')}
       </div>
       <div>
-        <span className="guide-steptab">{tab}</span>
-        <h3 className="guide-steptitle">{title}</h3>
+        <div className="guide-steptitle-row">
+          <h3 className="guide-steptitle">{title}</h3>
+          <span className="guide-steptab">{tab}</span>
+        </div>
         {children && <p className="guide-stepbody">{children}</p>}
       </div>
     </div>
