@@ -150,20 +150,17 @@ function CalloutList({
 
 /**
  * A real screenshot with numbered pins on it, and the matching numbered
- * points beside it (or below it, for a wide full-screen shot). Pins and
- * points light each other up; clicking the screenshot opens it full size,
- * with the points alongside.
+ * points beside it. Pins and points light each other up; clicking the
+ * screenshot opens it full size, with the points alongside.
  */
 export function Annotated({
   shotId,
   alt,
   callouts,
-  layout,
 }: {
   shotId: string;
   alt: string;
   callouts: Callout[];
-  layout?: 'side' | 'stack';
 }): React.ReactElement | null {
   const [active, setActive] = useState<number | null>(null);
   const [zoomActive, setZoomActive] = useState<number | null>(null);
@@ -171,14 +168,18 @@ export function Annotated({
   const shot = GUIDE_SHOTS[shotId];
   if (!shot) return null;
   const items = numbered(callouts);
-  const mode = layout ?? (shot.w >= 1000 ? 'stack' : 'side');
 
   return (
     <div
-      className={cx('guide-annotated', mode === 'stack' && 'guide-annotated-wide')}
-      // The screenshot's column is only as wide as the screenshot itself, so
-      // its points sit right beside it instead of after a gap.
-      style={mode === 'side' ? ({ '--shot-w': `${Math.round(shot.w * 0.8)}px` } as React.CSSProperties) : undefined}
+      className="guide-annotated"
+      // Always beside its points, and never taller than about a screen: the
+      // column is the smaller of the shot's comfortable width and the width
+      // at which it would be 72% of the window tall. Full size is a click away.
+      style={
+        {
+          '--shot-w': `min(${Math.round(shot.w * 0.8)}px, calc(72vh * ${(shot.w / shot.h).toFixed(3)}))`,
+        } as React.CSSProperties
+      }
     >
       <div className="guide-shot">
         <PinnedShot shot={shot} alt={alt} items={items} active={active} onActive={setActive} onOpen={() => setZoomed(true)} />

@@ -5,9 +5,8 @@ export interface GuideStep {
   tab: string;
   title: string;
   body?: React.ReactNode;
-  /** A screenshot id from generated/guideShots.ts. */
+  /** A screenshot id from shots.generated.ts. */
   shot?: string;
-  layout?: 'side' | 'stack';
   callouts?: Callout[];
   notes?: Array<{ tone: 'warn' | 'tip'; text: React.ReactNode }>;
 }

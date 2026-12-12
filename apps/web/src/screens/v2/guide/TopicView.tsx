@@ -44,7 +44,7 @@ export function TopicView({ topic, compact = false }: { topic: GuideTopic; compa
           <StepHead n={i + 1} tab={step.tab} title={step.title}>
             {step.body}
           </StepHead>
-          {step.shot && <Annotated shotId={step.shot} alt={step.title} callouts={step.callouts ?? []} layout={step.layout} />}
+          {step.shot && <Annotated shotId={step.shot} alt={step.title} callouts={step.callouts ?? []} />}
           {step.notes?.map((note, j) => (
             <GuideNote key={j} tone={note.tone}>
               {note.text}

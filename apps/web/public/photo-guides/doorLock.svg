@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="0 0 640 480"><rect width="640" height="480" fill="#2F5FA8"/>
+  <rect x="0" y="0" width="640" height="480" fill="#24497F" opacity=".15"/>
+  <rect x="316" y="0" width="8" height="480" fill="#24497F"/>
+  <rect x="200" y="0" width="34" height="480" rx="14" fill="#4B5059"/>
+  <rect x="406" y="0" width="34" height="480" rx="14" fill="#4B5059"/>
+  <rect x="160" y="210" width="114" height="44" rx="8" fill="#2E3238"/>
+  <rect x="366" y="210" width="114" height="44" rx="8" fill="#2E3238"/>
+  <rect x="234" y="222" width="170" height="20" rx="6" fill="#6B7480"/>
+  <circle cx="300" cy="300" r="13" fill="none" stroke="#C99A00" stroke-width="5"/>
+  <rect x="284" y="310" width="34" height="58" rx="6" fill="#FBC213"/>
+  <text x="301" y="345" text-anchor="middle" font-family="Consolas, monospace" font-size="13" font-weight="700" fill="#1D2330">SEAL</text></svg>

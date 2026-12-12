@@ -720,6 +720,44 @@ body {
   cursor: default;
 }
 
+/* A drawing of the shot this slot wants, dimmed so it never passes for a
+ * photo that has actually been taken. */
+.photo-tile-example {
+  opacity: 0.5;
+}
+
+[data-theme='dark'] .photo-tile-example {
+  opacity: 0.35;
+}
+
+.photo-tile-tag {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 1;
+  padding: 1px 7px;
+  border-radius: var(--r-full);
+  background: var(--surface);
+  color: var(--text-3);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.photo-tile-empty .photo-tile-label {
+  padding: 1px 8px;
+  border-radius: var(--r-full);
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* With an example behind it, the slot's name and buttons sit at the bottom
+ * so the drawing itself stays visible. */
+.photo-tile.has-example {
+  justify-content: flex-end;
+}
+
 .photo-tile-choices {
   position: relative;
   z-index: 1;
@@ -1569,23 +1607,13 @@ input[type="time"] {
   margin: 0;
 }
 
-/* A screenshot and its numbered points — side by side for a dialog-sized
- * shot, points underneath for a full-screen one. */
+/* A screenshot and its numbered points, side by side; --shot-w (set inline)
+ * keeps the screenshot within about one screen height. */
 .guide-annotated {
   display: grid;
   grid-template-columns: minmax(0, var(--shot-w, 1.5fr)) minmax(260px, 1fr);
   gap: var(--s-5);
   align-items: start;
-}
-
-.guide-annotated-wide {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.guide-annotated-wide .guide-callouts {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: var(--s-3) var(--s-5);
 }
 
 /* Not clipped: a pin's point bubble may need to reach past the image edge. */

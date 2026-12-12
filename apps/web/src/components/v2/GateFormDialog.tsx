@@ -283,12 +283,15 @@ function OmsOrderSuggestions({
 function PhotoSlot({
   label,
   required,
+  example,
   file,
   onPick,
   onClear,
 }: {
   label: string;
   required?: boolean;
+  /** A drawing of what this shot should show, behind the empty slot. */
+  example?: string;
   file: File | null;
   onPick: (file: File) => void;
   onClear: () => void;
@@ -319,7 +322,13 @@ function PhotoSlot({
   // <input>, and it isn't obvious either way which one tapping the tile
   // would open.
   return (
-    <div className="photo-tile photo-tile-empty">
+    <div className={cx('photo-tile', 'photo-tile-empty', example && 'has-example')}>
+      {example && (
+        <>
+          <img className="photo-tile-example" src={example} alt="" />
+          <span className="photo-tile-tag">Example</span>
+        </>
+      )}
       <span className="photo-tile-label">
         {label}
         {required && <span className="req" aria-hidden="true">*</span>}
@@ -855,6 +864,7 @@ export function GateFormDialog({
             key={slot.key}
             label={slot.label}
             required
+            example={`/photo-guides/${slot.key}.svg`}
             file={photos[slot.key]}
             onPick={(file) => setPhotos((cur) => ({ ...cur, [slot.key]: file }))}
             onClear={() => setPhotos((cur) => ({ ...cur, [slot.key]: null }))}

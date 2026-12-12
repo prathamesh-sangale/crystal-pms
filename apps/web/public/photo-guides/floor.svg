@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="0 0 640 480"><rect width="640" height="480" fill="#D5DAE1"/>
+  <polygon points="0,0 120,0 160,60 0,250" fill="#C3C9D1"/>
+  <polygon points="640,0 520,0 480,60 640,250" fill="#C3C9D1"/>
+  <polygon points="160,60 480,60 640,480 0,480" fill="#8B6A43"/>
+  <line x1="160" y1="60" x2="0" y2="480" stroke="#6E5233" stroke-width="3"/><line x1="200" y1="60" x2="80" y2="480" stroke="#6E5233" stroke-width="3"/><line x1="240" y1="60" x2="160" y2="480" stroke="#6E5233" stroke-width="3"/><line x1="280" y1="60" x2="240" y2="480" stroke="#6E5233" stroke-width="3"/><line x1="320" y1="60" x2="320" y2="480" stroke="#6E5233" stroke-width="3"/><line x1="360" y1="60" x2="400" y2="480" stroke="#6E5233" stroke-width="3"/><line x1="400" y1="60" x2="480" y2="480" stroke="#6E5233" stroke-width="3"/><line x1="440" y1="60" x2="560" y2="480" stroke="#6E5233" stroke-width="3"/><line x1="480" y1="60" x2="640" y2="480" stroke="#6E5233" stroke-width="3"/>
+  <line x1="85" y1="140" x2="555" y2="140" stroke="#6E5233" stroke-width="2" opacity=".5"/><line x1="62.5" y1="230" x2="577.5" y2="230" stroke="#6E5233" stroke-width="2" opacity=".5"/><line x1="35" y1="340" x2="605" y2="340" stroke="#6E5233" stroke-width="2" opacity=".5"/>
+  <rect x="245" y="300" width="80" height="14" rx="3" fill="#5A4329" opacity=".55" transform="rotate(-8 285 307)"/></svg>
