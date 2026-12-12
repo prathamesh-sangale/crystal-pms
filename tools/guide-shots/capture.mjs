@@ -248,12 +248,16 @@ const SHOTS = {
     const page = await openPage({ signedIn: false });
     await goto(page, '/', 'Use your depot account.');
     await page.locator('input[name=password]').fill('demo-password');
-    await page.getByLabel('Email').fill('ravi@');
+    // A full address, so the domain suggestions (described in the text)
+    // aren't covering the password field and Sign in button.
+    await page.getByLabel('Email').fill('ravi@crystalgroup.in');
     await settle(page);
+    // Just the form — the rest of the sign-in page is a large brand panel.
     await capture('login', page, {
+      target: page.locator('.loginpage-form-inner'),
+      pad: 28,
       pins: {
         email: { locator: page.getByLabel('Email'), anchor: 'l' },
-        suggest: { locator: page.locator('.loginpage-form .chip').first(), anchor: 'r' },
         password: { locator: page.locator('input[name=password]'), anchor: 'l' },
         eye: { locator: page.getByRole('button', { name: 'Show password' }), anchor: 'r' },
         signIn: { locator: page.getByRole('button', { name: 'Sign in' }), anchor: 'l' },

@@ -337,8 +337,7 @@ export const TOPICS: GuideTopic[] = [
         title: 'Sign in',
         shot: 'login',
         callouts: [
-          { pin: 'email', text: <>Your work email. Type your name and <Ui>@</Ui>…</> },
-          { pin: 'suggest', text: <>…then pick the domain — <Ui>Tab</Ui> or <Ui>Enter</Ui> fills in the first one.</> },
+          { pin: 'email', text: <>Your work email. Type your name and <Ui>@</Ui>, then pick your domain from the list that appears — <Ui>Tab</Ui> or <Ui>Enter</Ui> fills in the first one.</> },
           { pin: 'password', text: 'Your password.' },
           { pin: 'eye', text: 'Show or hide what you typed.' },
           { pin: 'signIn', text: <><Ui>Sign in</Ui>. Forgotten your password? An Admin can set a new one in Access Management.</> },
@@ -646,11 +645,14 @@ export function findTopic(id: string | null | undefined): GuideTopic | undefined
   return TOPICS.find((t) => t.id === id);
 }
 
-/** A container's path through PMS, in order — each step opens its guide. */
-export const JOURNEY: Array<{ topic: string; icon: IconName; label: string; sub: string }> = [
-  { topic: 'gate-in', icon: 'door', label: 'Gate in', sub: 'Register the arrival' },
-  { topic: 'survey', icon: 'doc', label: 'Survey', sub: 'Decide the work' },
-  { topic: 'tasks', icon: 'pulse', label: 'Assign & run', sub: 'Crew does the tasks' },
-  { topic: 'ready', icon: 'check-circle', label: 'Ready photo', sub: 'Proof it is done' },
-  { topic: 'gate-out', icon: 'truck', label: 'Gate out', sub: 'Release to the order' },
+/** The workflow guides in the order a container moves through them — the
+ * guide's list numbers these as its journey. `alt` marks a step that stands
+ * in for the one before it (Add from IMS instead of the Gate-In form). */
+export const JOURNEY: Array<{ topic: string; alt?: boolean }> = [
+  { topic: 'gate-in' },
+  { topic: 'ims-add', alt: true },
+  { topic: 'survey' },
+  { topic: 'tasks' },
+  { topic: 'ready' },
+  { topic: 'gate-out' },
 ];

@@ -587,28 +587,24 @@ export const GUIDE_SHOTS: Record<string, GuideShot> = {
   },
   "login": {
     "src": "/guide-shots/login.png",
-    "w": 1440,
-    "h": 900,
+    "w": 416,
+    "h": 374,
     "pins": {
       "email": {
-        "x": 61.8,
-        "y": 51.6
-      },
-      "suggest": {
-        "x": 87.8,
-        "y": 56.4
+        "x": 4.3,
+        "y": 53.8
       },
       "password": {
-        "x": 61.8,
-        "y": 59.8
+        "x": 4.3,
+        "y": 73.5
       },
       "eye": {
-        "x": 87.6,
-        "y": 59.8
+        "x": 93.8,
+        "y": 73.5
       },
       "signIn": {
-        "x": 61.8,
-        "y": 65.4
+        "x": 4.3,
+        "y": 87.1
       }
     }
   },

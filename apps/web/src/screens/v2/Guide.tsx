@@ -1,62 +1,26 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { GUIDE_SHOTS } from './guide/shots.generated';
+import { cx } from '../../lib/cx';
 import { EmptyState } from '../../components/crystal/Feedback';
 import { InputWithIcon } from '../../components/crystal/Form';
 import { Icon } from '../../components/crystal/Icon';
 import { FAQ } from './guide/faq';
-import { FlowStrip } from './guide/GuideKit';
+import { GUIDE_SHOTS } from './guide/shots.generated';
 import { findTopic, JOURNEY, TOPICS } from './guide/topics';
 import { TopicView } from './guide/TopicView';
 
 const DEFAULT_TOPIC = 'basics';
-
-const GROUPS = [
-  { id: 'workflow', label: 'The daily workflow' },
-  { id: 'screens', label: 'Screen by screen' },
-] as const;
+const FAQ_ID = 'faq';
 
 function slugify(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 }
 
-function scrollBehavior(): ScrollBehavior {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-}
-
-/**
- * The System Guide — built the way OMS's "How to Punch" guide is: real
- * screens, with numbered pins on the parts that matter and the matching
- * numbered points beside each one. One guide shows at a time (picked from
- * the cards, or the container's journey); `?topic=` keeps the choice in the
- * URL, so Back steps through the guides you opened and each screen's Guide
- * drawer can link straight to one. The searchable FAQ stays underneath.
- */
-export function Guide(): React.ReactElement {
-  const [params, setParams] = useSearchParams();
-  const active = findTopic(params.get('topic')) ?? findTopic(DEFAULT_TOPIC)!;
-  const topicRef = useRef<HTMLDivElement>(null);
+function Faq(): React.ReactElement {
   const [query, setQuery] = useState('');
-
-  // Arriving with ?topic= (from a screen's Guide drawer) lands on that guide,
-  // not the top of the page.
-  useEffect(() => {
-    if (params.has('topic')) topicRef.current?.scrollIntoView({ block: 'start' });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on arrival; picking a guide below scrolls on its own.
-  }, []);
-
-  const select = (id: string): void => {
-    setParams((prev) => {
-      const next = new URLSearchParams(prev);
-      next.set('topic', id);
-      return next;
-    });
-    requestAnimationFrame(() => topicRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }));
-  };
-
   // Every word typed has to show up somewhere in the item (question, answer,
   // or its group's heading) — in any order, not as one exact phrase.
-  const filteredFaq = useMemo(() => {
+  const filtered = useMemo(() => {
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (words.length === 0) return FAQ;
     return FAQ.map((group) => ({
@@ -70,122 +34,140 @@ export function Guide(): React.ReactElement {
   const searching = query.trim().length > 0;
 
   return (
-    <div className="guide">
-      <header className="guide-hero">
-        <div className="guide-eyebrow">Crystal PMS · System Guide</div>
-        <h2 className="guide-title">Running the yard, start to finish</h2>
-        <p className="guide-lede">
-          Real PMS screens, with the parts that matter numbered — the points beside each one say what to do there. Follow a
-          container&rsquo;s journey, or pick any guide below.
-        </p>
-        <div className="guide-chips">
-          <span className="guide-chip">
-            <Icon name="list" size="sm" />
-            {TOPICS.length} guides
-          </span>
-          <span className="guide-chip">
-            <Icon name="gallery" size="sm" />
-            {Object.keys(GUIDE_SHOTS).length} real screens
-          </span>
-          <span className="guide-chip">
-            <Icon name="search" size="sm" />
-            Click any screen to see it full size
-          </span>
-          <span className="guide-chip">
-            <Icon name="info" size="sm" />
-            Each screen&rsquo;s Guide button opens its steps in place
-          </span>
-        </div>
-      </header>
-
-      <section aria-labelledby="guide-journey">
-        <h3 id="guide-journey" className="guide-section-title">
-          A container&rsquo;s journey
-        </h3>
-        <FlowStrip
-          label="A container's journey"
-          steps={JOURNEY.map((step) => ({
-            icon: step.icon,
-            label: step.label,
-            sub: step.sub,
-            current: active.id === step.topic,
-            onSelect: () => select(step.topic),
-          }))}
-        />
-      </section>
-
-      <section aria-labelledby="guide-all">
-        <h3 id="guide-all" className="guide-section-title">
-          All guides
-        </h3>
-        <div className="stack">
-          {GROUPS.map((group) => (
-            <div key={group.id} className="stack stack-tight">
-              <div className="guide-group-label">{group.label}</div>
-              <div className="guide-topics">
-                {TOPICS.filter((t) => t.group === group.id).map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    className="card hoverable guide-topic-card"
-                    aria-pressed={t.id === active.id}
-                    onClick={() => select(t.id)}
-                  >
-                    <span className="guide-topic-card-icon">
-                      <Icon name={t.icon} size="sm" />
-                    </span>
-                    <span className="guide-topic-card-text">
-                      <span className="guide-topic-card-title">{t.title}</span>
-                      <span className="guide-topic-card-blurb">{t.blurb}</span>
-                    </span>
-                  </button>
+    <div className="stack">
+      <div className="guide-eyebrow">PMS · Questions</div>
+      <h2 className="guide-topic-title">Questions &amp; answers</h2>
+      <InputWithIcon
+        icon="search"
+        placeholder="Search every question…"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        style={{ width: '280px' }}
+      />
+      {filtered.length === 0 ? (
+        <EmptyState icon="search" title="Nothing matches that">
+          Try a different word.
+        </EmptyState>
+      ) : (
+        <div className="guide-faq">
+          {filtered.map((group) => (
+            <div key={group.heading} className="guide-faq-group">
+              <div className="guide-faq-head">
+                <Icon name={group.icon} size="sm" />
+                <h4>{group.heading}</h4>
+              </div>
+              <div className="guide-faq-items">
+                {group.items.map((item) => (
+                  <details key={slugify(item.q)} open={searching}>
+                    <summary>{item.q}</summary>
+                    <p>{item.a}</p>
+                  </details>
                 ))}
               </div>
             </div>
           ))}
         </div>
-      </section>
+      )}
+    </div>
+  );
+}
 
-      <div ref={topicRef} className="guide-topic-wrap">
-        <TopicView topic={active} />
-      </div>
+/**
+ * The System Guide — built the way OMS's "How to Punch" guide is: real
+ * screens, with numbered pins on the parts that matter and the matching
+ * numbered points beside each one. Laid out like documentation: the guides
+ * listed down the left (the workflow ones numbered in the order a container
+ * goes through them), the chosen one filling the rest. `?topic=` keeps the
+ * choice in the URL, so Back steps through the guides you opened and each
+ * screen's Guide drawer can link straight to one.
+ */
+export function Guide(): React.ReactElement {
+  const [params, setParams] = useSearchParams();
+  const requested = params.get('topic');
+  const showFaq = requested === FAQ_ID;
+  const active = findTopic(requested) ?? findTopic(DEFAULT_TOPIC)!;
+  const activeId = showFaq ? FAQ_ID : active.id;
+  const mainRef = useRef<HTMLDivElement>(null);
 
-      <section className="stack" aria-labelledby="guide-faq">
-        <h3 id="guide-faq" className="guide-section-title">
-          Frequently asked questions
-        </h3>
-        <InputWithIcon
-          icon="search"
-          placeholder="Search every question…"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          style={{ width: '280px' }}
-        />
-        {filteredFaq.length === 0 ? (
-          <EmptyState icon="search" title="Nothing matches that">
-            Try a different word.
-          </EmptyState>
-        ) : (
-          <div className="guide-faq">
-            {filteredFaq.map((group) => (
-              <div key={group.heading} className="guide-faq-group">
-                <div className="guide-faq-head">
-                  <Icon name={group.icon} size="sm" />
-                  <h4>{group.heading}</h4>
-                </div>
-                <div className="guide-faq-items">
-                  {group.items.map((item) => (
-                    <details key={slugify(item.q)} open={searching}>
-                      <summary>{item.q}</summary>
-                      <p>{item.a}</p>
-                    </details>
-                  ))}
-                </div>
-              </div>
-            ))}
+  const select = (id: string): void => {
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set('topic', id);
+      return next;
+    });
+    // Only when the reader has scrolled down into a long guide — otherwise
+    // the new one is already in view.
+    if ((mainRef.current?.getBoundingClientRect().top ?? 0) < 0) mainRef.current?.scrollIntoView({ block: 'start' });
+  };
+
+  let step = 0;
+
+  return (
+    <div className="guide">
+      <p className="guide-intro">
+        Real PMS screens, with the parts that matter numbered — the points beside each one say what to do there.{' '}
+        <span className="subtle">
+          {TOPICS.length} guides · {Object.keys(GUIDE_SHOTS).length} screens · click any screen to see it full size · every
+          screen also has its own Guide button.
+        </span>
+      </p>
+
+      <div className="guide-layout">
+        <nav className="guide-toc" aria-label="Guides">
+          <div className="guide-toc-group">
+            <div className="guide-group-label">A container&rsquo;s journey</div>
+            <ol className="guide-toc-list guide-toc-journey">
+              {JOURNEY.map(({ topic: id, alt }) => {
+                const topic = findTopic(id);
+                if (!topic) return null;
+                if (!alt) step += 1;
+                return (
+                  <li key={id}>
+                    <button
+                      type="button"
+                      className={cx('guide-toc-item', alt && 'alt')}
+                      aria-current={activeId === id ? 'page' : undefined}
+                      onClick={() => select(id)}
+                    >
+                      <span className="guide-toc-num">{alt ? 'or' : step}</span>
+                      <span className="guide-toc-text">{topic.title}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
           </div>
-        )}
-      </section>
+
+          <div className="guide-toc-group">
+            <div className="guide-group-label">Screen by screen</div>
+            <ul className="guide-toc-list">
+              {TOPICS.filter((t) => t.group === 'screens').map((t) => (
+                <li key={t.id}>
+                  <button type="button" className="guide-toc-item" aria-current={activeId === t.id ? 'page' : undefined} onClick={() => select(t.id)}>
+                    <Icon name={t.icon} size="sm" />
+                    <span className="guide-toc-text">{t.title}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="guide-toc-group">
+            <ul className="guide-toc-list">
+              <li>
+                <button type="button" className="guide-toc-item" aria-current={showFaq ? 'page' : undefined} onClick={() => select(FAQ_ID)}>
+                  <Icon name="info" size="sm" />
+                  <span className="guide-toc-text">Questions &amp; answers</span>
+                </button>
+              </li>
+            </ul>
+          </div>
+        </nav>
+
+        <div ref={mainRef} className="guide-main">
+          {showFaq ? <Faq /> : <TopicView key={active.id} topic={active} />}
+        </div>
+      </div>
     </div>
   );
 }

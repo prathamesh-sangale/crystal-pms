@@ -1223,8 +1223,134 @@ input[type="time"] {
 .guide {
   display: flex;
   flex-direction: column;
-  gap: var(--s-6);
-  max-width: 1180px;
+  gap: var(--s-4);
+}
+
+.guide-intro {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-2);
+  margin: 0;
+}
+
+/* Docs layout: the guides listed down the left, the chosen one filling the
+ * rest of the width. */
+.guide-layout {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: var(--s-4);
+  align-items: start;
+}
+
+.guide-toc {
+  position: sticky;
+  top: 76px;
+  max-height: calc(100dvh - 92px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding: var(--s-3);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+}
+
+.guide-toc-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+
+.guide-toc-group .guide-group-label {
+  padding: 0 var(--s-2) var(--s-1);
+}
+
+.guide-toc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* The numbered journey: a dashed line runs behind the step numbers. */
+.guide-toc-journey {
+  position: relative;
+}
+
+.guide-toc-journey::before {
+  content: '';
+  position: absolute;
+  left: 19px;
+  top: 16px;
+  bottom: 16px;
+  border-left: 2px dashed var(--line-strong);
+}
+
+.guide-toc-item {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 6px var(--s-2);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.guide-toc-item:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.guide-toc-item[aria-current='page'] {
+  background: var(--accent-soft);
+  border-color: var(--accent-soft-2);
+  color: var(--accent);
+}
+
+.guide-toc-text {
+  min-width: 0;
+}
+
+.guide-toc-num {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r-full);
+  display: grid;
+  place-items: center;
+  background: var(--navy);
+  color: var(--amber);
+  font-family: var(--f-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.guide-toc-item.alt .guide-toc-num {
+  background: var(--surface);
+  color: var(--text-3);
+  border: 1px dashed var(--line-strong);
+  font-size: 9.5px;
+}
+
+.guide-main {
+  min-width: 0;
+  scroll-margin-top: 76px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: var(--s-5);
 }
 
 .guide-eyebrow {
@@ -1248,21 +1374,11 @@ input[type="time"] {
   flex: none;
 }
 
-.guide-title {
-  font-family: var(--f-display);
-  font-weight: 800;
-  font-size: 34px;
-  line-height: 1.08;
-  letter-spacing: -0.8px;
-  margin: var(--s-3) 0;
-  color: var(--text);
-}
-
 .guide-lede {
-  font-size: 14.5px;
+  font-size: 14px;
   line-height: 1.6;
   color: var(--text-2);
-  max-width: 66ch;
+  max-width: 72ch;
   margin: 0;
 }
 
@@ -1270,7 +1386,7 @@ input[type="time"] {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s-2);
-  margin-top: var(--s-4);
+  margin-top: var(--s-3);
 }
 
 .guide-chip {
@@ -1286,14 +1402,6 @@ input[type="time"] {
   padding: 6px 12px;
 }
 
-.guide-section-title {
-  font-family: var(--f-display);
-  font-weight: 800;
-  font-size: 16px;
-  margin: 0 0 var(--s-3);
-  color: var(--text);
-}
-
 .guide-group-label {
   font-family: var(--f-mono);
   font-size: 10.5px;
@@ -1303,28 +1411,27 @@ input[type="time"] {
   color: var(--text-3);
 }
 
-/* A row of steps joined by dashed lines — the container's journey, and each
- * guide's "what happens next". */
+/* A row of steps joined by dashed lines — each guide's "what happens next". */
 .guide-flow {
   list-style: none;
   margin: 0;
-  padding: var(--s-4);
+  padding: var(--s-3);
   display: flex;
   align-items: flex-start;
-  background: var(--surface);
+  background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
-  box-shadow: var(--shadow-1);
 }
 
 .guide-flow-step {
   flex: 1 1 0;
+  max-width: 300px;
   min-width: 0;
   display: flex;
   align-items: flex-start;
 }
 
-.guide-flow-btn {
+.guide-flow-body {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
@@ -1332,26 +1439,8 @@ input[type="time"] {
   align-items: center;
   text-align: center;
   gap: 6px;
-  padding: var(--s-2);
-  border: 1px solid transparent;
-  border-radius: var(--r-md);
-  background: none;
+  padding: var(--s-1) var(--s-2);
   color: var(--text);
-  font: inherit;
-}
-
-button.guide-flow-btn {
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
-}
-
-button.guide-flow-btn:hover {
-  background: var(--surface-2);
-}
-
-button.guide-flow-btn.on {
-  background: var(--accent-soft);
-  border-color: var(--accent);
 }
 
 .guide-flow-icon {
@@ -1385,79 +1474,20 @@ button.guide-flow-btn.on {
   border-top: 2px dashed var(--line-strong);
 }
 
-/* Guide picker */
-.guide-topics {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: var(--s-3);
-}
-
-.guide-topic-card {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--s-3);
-  text-align: left;
-  color: var(--text);
-  font: inherit;
-}
-
-.guide-topic-card[aria-pressed='true'] {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-.guide-topic-card-icon {
-  flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--r-md);
-  display: grid;
-  place-items: center;
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.guide-topic-card-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.guide-topic-card-title {
-  font-family: var(--f-display);
-  font-weight: 700;
-  font-size: 13px;
-}
-
-.guide-topic-card-blurb {
-  font-size: 11.5px;
-  line-height: 1.4;
-  color: var(--text-3);
-}
-
 /* One guide */
-.guide-topic-wrap {
-  scroll-margin-top: 72px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  padding: var(--s-6);
-}
-
 .guide-topic {
   display: flex;
   flex-direction: column;
-  gap: var(--s-5);
+  gap: var(--s-4);
 }
 
 .guide-topic-title {
   font-family: var(--f-display);
   font-weight: 800;
-  font-size: 28px;
-  letter-spacing: -0.6px;
-  line-height: 1.12;
-  margin: var(--s-2) 0 var(--s-2);
+  font-size: 24px;
+  letter-spacing: -0.5px;
+  line-height: 1.15;
+  margin: var(--s-2) 0;
   color: var(--text);
 }
 
@@ -1490,20 +1520,20 @@ button.guide-flow-btn.on {
 
 .guide-step {
   border-top: 1px solid var(--line);
-  padding-top: var(--s-6);
+  padding-top: var(--s-5);
 }
 
 .guide-stephead {
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr);
-  gap: var(--s-4);
-  margin-bottom: var(--s-5);
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: var(--s-3);
+  margin-bottom: var(--s-4);
 }
 
 .guide-stepnum {
   font-family: var(--f-mono);
   font-weight: 800;
-  font-size: 30px;
+  font-size: 26px;
   line-height: 1;
   color: var(--amber-c);
 }
@@ -1543,7 +1573,7 @@ button.guide-flow-btn.on {
  * shot, points underneath for a full-screen one. */
 .guide-annotated {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(240px, 1fr);
+  grid-template-columns: minmax(0, var(--shot-w, 1.5fr)) minmax(260px, 1fr);
   gap: var(--s-5);
   align-items: start;
 }
@@ -1558,17 +1588,15 @@ button.guide-flow-btn.on {
   gap: var(--s-3) var(--s-5);
 }
 
+/* Not clipped: a pin's point bubble may need to reach past the image edge. */
 .guide-shot {
   position: relative;
   display: block;
   width: 100%;
-  padding: 0;
   border: 1px solid var(--line);
   border-radius: var(--r-md);
   background: var(--surface-2);
   box-shadow: var(--shadow-2);
-  overflow: hidden;
-  cursor: zoom-in;
 }
 
 .guide-shot-frame {
@@ -1580,6 +1608,19 @@ button.guide-flow-btn.on {
   display: block;
   width: 100%;
   height: auto;
+  border-radius: calc(var(--r-md) - 1px);
+}
+
+.guide-shot-open {
+  position: relative;
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--r-md) - 1px);
+  background: none;
+  cursor: zoom-in;
 }
 
 .guide-shot-zoom {
@@ -1599,16 +1640,19 @@ button.guide-flow-btn.on {
   transition: opacity var(--dur-fast) var(--ease-out);
 }
 
-.guide-shot:hover .guide-shot-zoom,
-.guide-shot:focus-visible .guide-shot-zoom {
+.guide-shot-open:hover .guide-shot-zoom,
+.guide-shot-open:focus-visible .guide-shot-zoom {
   opacity: 1;
 }
 
+/* Each pin is a button: point at it or tap it to see its point. */
 .guide-pin {
   position: absolute;
+  z-index: 1;
   transform: translate(-50%, -50%);
   width: 24px;
   height: 24px;
+  padding: 0;
   border-radius: var(--r-full);
   display: grid;
   place-items: center;
@@ -1619,13 +1663,44 @@ button.guide-flow-btn.on {
   font-size: 11px;
   font-weight: 700;
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--amber) 32%, transparent), var(--shadow-2);
-  pointer-events: none;
+  cursor: pointer;
   transition: transform var(--dur-fast) var(--ease-out);
 }
 
+.guide-pin:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
 .guide-pin.on {
-  transform: translate(-50%, -50%) scale(1.35);
-  z-index: 1;
+  transform: translate(-50%, -50%) scale(1.3);
+  z-index: 3;
+}
+
+/* The point itself, shown on the image next to its pin. */
+.guide-pin-tip {
+  position: absolute;
+  z-index: 4;
+  transform: translate(var(--tip-x), var(--tip-y));
+  width: max-content;
+  max-width: min(300px, 70vw);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  padding: 8px 10px;
+  background: var(--surface);
+  color: var(--text-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-3);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: left;
+  pointer-events: none;
+}
+
+.guide-pin-tip b {
+  color: var(--text);
 }
 
 .guide-callouts {
@@ -1641,10 +1716,17 @@ button.guide-flow-btn.on {
   display: flex;
   align-items: flex-start;
   gap: 10px;
+  margin: -3px -6px;
+  padding: 3px 6px;
   font-size: 12.5px;
   line-height: 1.55;
   color: var(--text-2);
   border-radius: var(--r-sm);
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.guide-callout.on {
+  background: var(--accent-soft);
 }
 
 .guide-callout b {
@@ -1807,16 +1889,35 @@ button.guide-flow-btn.on {
   max-width: min(1600px, calc(100vw - 44px));
 }
 
+/* The screenshot as large as it goes (never past its real size), with its
+ * points in a column beside it that stays put while a tall shot scrolls. */
 .guide-zoom-body {
   overflow: auto;
   flex: 1 1 auto;
   min-height: 0;
   padding: var(--s-4);
   background: var(--surface-2);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: var(--s-5);
+  align-items: start;
 }
 
-.guide-zoom-body > div {
+.guide-zoom-shot {
+  min-width: 0;
+}
+
+.guide-zoom-shot .guide-shot {
   margin: 0 auto;
+}
+
+.guide-zoom-points {
+  position: sticky;
+  top: 0;
+  padding: var(--s-3);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
 }
 
 /* The in-place guide drawer — wide enough for a screenshot beside its
@@ -1862,13 +1963,44 @@ button.guide-flow-btn.on {
   padding: var(--s-5);
 }
 
-@media (max-width: 899px) {
-  .guide-title {
-    font-size: 28px;
+/* Narrower than this, the list of guides becomes a wrapping row of chips
+ * above the guide instead of a column beside it. */
+@media (max-width: 999px) {
+  .guide-layout {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .guide-annotated {
+  .guide-toc {
+    position: static;
+    max-height: none;
+    gap: var(--s-2);
+  }
+
+  .guide-toc-list {
+    flex-flow: row wrap;
+    gap: 6px;
+  }
+
+  .guide-toc-journey::before {
+    display: none;
+  }
+
+  .guide-toc-item {
+    width: auto;
+    padding: 4px 10px 4px 6px;
+    border-color: var(--line);
+    border-radius: var(--r-full);
+  }
+}
+
+@media (max-width: 899px) {
+  .guide-annotated,
+  .guide-zoom-body {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .guide-zoom-points {
+    position: static;
   }
 
   .guide-flow {
@@ -1880,9 +2012,10 @@ button.guide-flow-btn.on {
   .guide-flow-step {
     flex-direction: column;
     align-items: stretch;
+    max-width: none;
   }
 
-  .guide-flow-btn {
+  .guide-flow-body {
     flex-direction: row;
     text-align: left;
   }
@@ -1896,7 +2029,7 @@ button.guide-flow-btn.on {
     border-left: 2px dashed var(--line-strong);
   }
 
-  .guide-topic-wrap {
+  .guide-main {
     padding: var(--s-4);
 
     /* The top bar wraps to two rows on a phone. */
@@ -1904,11 +2037,10 @@ button.guide-flow-btn.on {
   }
 
   .guide-stephead {
-    grid-template-columns: 40px minmax(0, 1fr);
-    gap: var(--s-3);
+    grid-template-columns: 36px minmax(0, 1fr);
   }
 
   .guide-stepnum {
-    font-size: 24px;
+    font-size: 22px;
   }
 }
