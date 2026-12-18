@@ -110,8 +110,11 @@ build() {
     echo "packages unchanged — skipping npm ci"
   fi
   "${AS_PMS[@]}" npm run tokens || return 1
-  "${AS_PMS[@]}" nice -n 10 npm run build -w @pms/shared || return 1
-  "${AS_PMS[@]}" nice -n 10 npm run build -w @pms/api || return 1
+  # --force: `tsc -b` decides "up to date" from file timestamps, and `git archive` stamps every file with
+  # the commit time — so a redeploy of an older commit (or a quick follow-up) could silently reuse the
+  # previous build output. Forcing costs seconds and removes that whole class of stale deploys.
+  "${AS_PMS[@]}" nice -n 10 npm run build -w @pms/shared -- --force || return 1
+  "${AS_PMS[@]}" nice -n 10 npm run build -w @pms/api -- --force || return 1
   # The web build goes into dist-next and is swapped in only once everything has built, so visitors
   # never see a half-written site.
   rm -rf apps/web/dist-next
