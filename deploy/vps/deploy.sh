@@ -16,6 +16,13 @@
 # account file, git-ignored), node_modules (reused unless the lockfile changed).
 set -euo pipefail
 
+# The box is shared (~20 apps) and already swapping, so the whole deploy runs inside a memory-capped
+# systemd scope: if a build ever balloons, the kernel kills the build, not somebody else's app.
+# stdin (the package) passes straight through.
+if [ -z "${PMS_DEPLOY_SCOPED:-}" ] && command -v systemd-run >/dev/null 2>&1; then
+  exec systemd-run --scope --quiet -p MemoryMax=3G -p MemorySwapMax=0 env PMS_DEPLOY_SCOPED=1 "$0" "$@"
+fi
+
 APP_DIR=/home/pms/app
 APP_USER=pms
 # The pms user's own Node 22 (supabase-js needs 22+; /usr/bin/node is 20 and shared by every other
