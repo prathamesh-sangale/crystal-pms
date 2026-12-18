@@ -698,7 +698,7 @@ export function GateFormDialog({
     // The Delivery Order rules (only when the server has them on).
     if (!isOut && needsDo && !doNumber.trim() && !overrideValid) next.doNumber = 'Enter the DO number — an off-lease return needs one';
     if (isOut && doCheck?.applies && !doCheck.ok && !overrideValid) {
-      next.doOverride = isAdmin ? 'Write why this is going ahead without a DO' : 'No DO is issued for this order yet. Wait for it, or ask an Admin to override.';
+      next.doOverride = isAdmin ? 'Write why this is going ahead without a DO' : 'No DO is issued in OMS yet. Wait for it, or ask an Admin to override.';
     }
     return next;
   };
@@ -792,7 +792,7 @@ export function GateFormDialog({
       }
       const dc = result.doRules ? result.doCheck : null;
       if (!dc) return pass;
-      if (dc.warnings.length > 0) toast.toast('warn', 'Check DO', dc.warnings.join(' '));
+      if (dc.warnings.length > 0) toast.toast('warn', 'Check OMS', dc.warnings.join(' '));
       const recorded = kind === 'out' ? dc.doNumber : typedDo;
       if (dc.applies && !dc.ok) {
         // Only an Admin who wrote down why may go on without the DO.
@@ -1191,7 +1191,7 @@ export function GateFormDialog({
                   {doCheck?.applies &&
                     (doCheck.ok ? (
                       <Note tone="ok" icon="check-circle">
-                        {doCheck.doNumber ? `DO ${doCheck.doNumber} issued (TMS).` : 'A DO is issued for this order.'}
+                        {doCheck.doNumber ? `DO ${doCheck.doNumber} issued in OMS.` : 'A DO is issued for this order.'}
                       </Note>
                     ) : (
                       <Note tone="warn" icon="alert">

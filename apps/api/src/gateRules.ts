@@ -143,24 +143,21 @@ export function evaluateGateOut(allRows: ImsStatusRow[], typeCode?: string | nul
 //
 // Delivery Order (DO) rules, agreed with the owner 2026-12-18 and switched by
 // GATE_DO_RULES_ENABLED, separate from the IMS rules above:
-//  - Gate Out: the order picked from OMS must have a DO issued. The DO is
-//    looked up in TMS (tmsClient.ts), where DOs are raised; OMS's own list is
-//    only a fallback when TMS isn't set up. Both are only ever read, and the
-//    rule fails OPEN like every other one here: when the source can't say
-//    (down, key refused, not configured) the gate entry goes through with a
-//    warning.
+//  - Gate Out: the order picked from OMS must have a DO issued. OMS is only
+//    ever read, and the rule fails OPEN like every other one here: when OMS
+//    can't say (down, key without the right realm, order not in its list of
+//    active orders) the gate entry goes through with a warning.
 //  - Gate In: a container the gate person marks "Off-lease return" (IMS only
-//    pre-selects it) must come with a DO number typed in. When TMS can be
-//    asked, that number must be a real TMS DO, an Offlease one, and (once a
-//    vehicle is placed and TMS lists containers) one that names this container.
+//    pre-selects it) must come with a DO number typed in. That DO is NOT
+//    looked up in OMS.
 // A refusal here can be overridden by an Admin who writes down why.
 
-/** What TMS (or, as a fallback, OMS) said about an order's DO. */
+/** What OMS said about an order's DO. */
 export type DoLookup =
   | { status: 'issued'; doNumber: string }
-  /** The source was asked and holds no DO for this order. */
+  /** The order is in OMS's active list and has no DO number yet. */
   | { status: 'missing' }
-  /** Couldn't say: unreachable, not configured, key refused, or (OMS fallback) the order isn't in its active list. */
+  /** OMS couldn't say: unreachable, not configured, key lacks the realm, or the order isn't in its active list. */
   | { status: 'unknown'; why: string };
 
 export interface DoDecision extends GateDecision {
@@ -168,13 +165,13 @@ export interface DoDecision extends GateDecision {
   doNumber: string | null;
 }
 
-export function evaluateGateOutDo(orderNumber: string, lookup: DoLookup, source: 'TMS' | 'OMS' = 'TMS'): DoDecision {
+export function evaluateGateOutDo(orderNumber: string, lookup: DoLookup): DoDecision {
   const order = orderNumber.trim() || 'this order';
   if (lookup.status === 'issued') return { allowed: true, reason: null, warnings: [], doNumber: lookup.doNumber };
   if (lookup.status === 'missing') {
     return {
       allowed: false,
-      reason: `${source} shows no DO issued yet for ${order}. A container can only leave on an order whose DO has been issued.`,
+      reason: `OMS shows no DO issued yet for ${order}. A container can only leave on an order whose DO has been issued.`,
       warnings: [],
       doNumber: null,
     };
@@ -182,7 +179,7 @@ export function evaluateGateOutDo(orderNumber: string, lookup: DoLookup, source:
   return {
     allowed: true,
     reason: null,
-    warnings: [`Couldn't confirm a DO for ${order} in ${source} (${lookup.why}). Gate-out allowed.`],
+    warnings: [`Couldn't confirm a DO for ${order} in OMS (${lookup.why}). Gate-out allowed.`],
     doNumber: null,
   };
 }
@@ -218,40 +215,6 @@ export function evaluateGateInDo(needsDo: boolean | null, doNumber: string): DoD
   }
   // null: nobody could say whether it's off-lease, so the DO can't be required.
   return { allowed: true, reason: null, warnings: [], doNumber: typed || null };
-}
-
-/** What TMS holds for a DO number typed at Gate In. */
-export type DoRecordLookup =
-  | { status: 'found'; doNumber: string; movementType: string; containerNos: string[] }
-  | { status: 'missing' }
-  | { status: 'unknown'; why: string };
-
-const containerKey = (v: string): string => v.toUpperCase().replace(/[^A-Z0-9]/g, '');
-
-/**
- * Gate In, off-lease return: is the DO the person typed a real TMS DO for
- * this? Refuses a number TMS doesn't know, a DO that isn't an Offlease one,
- * and (only when TMS lists containers on it, which it does once a vehicle is
- * placed) one that doesn't name this container. TMS writes a swapped pair as
- * "AAAU1234567 (BBBU7654321)", so a container matches anywhere in an entry.
- * When TMS can't say, the DO is accepted with a warning.
- */
-export function evaluateGateInDoRecord(containerId: string, typedDo: string, lookup: DoRecordLookup): DoDecision {
-  const typed = typedDo.trim();
-  if (lookup.status === 'unknown') {
-    return { allowed: true, reason: null, warnings: [`Couldn't check DO ${typed} in TMS (${lookup.why}). Gate-in allowed.`], doNumber: typed };
-  }
-  const refuse = (reason: string): DoDecision => ({ allowed: false, reason, warnings: [], doNumber: null });
-  if (lookup.status === 'missing') return refuse(`DO ${typed} was not found in TMS. Check the number, or ask for the DO to be raised.`);
-  if (!/off-?lease/i.test(lookup.movementType)) {
-    return refuse(`DO ${lookup.doNumber} in TMS is ${lookup.movementType ? `a ${lookup.movementType}` : 'not an Offlease'} DO. An off-lease return needs an Offlease DO.`);
-  }
-  const me = containerKey(containerId);
-  const listed = lookup.containerNos.map(containerKey).filter(Boolean);
-  if (me.length >= 4 && listed.length > 0 && !listed.some((n) => n.includes(me))) {
-    return refuse(`DO ${lookup.doNumber} in TMS is for ${lookup.containerNos.join(', ')}, not ${containerId.trim()}.`);
-  }
-  return { allowed: true, reason: null, warnings: [], doNumber: lookup.doNumber };
 }
 
 /** An Admin may override a DO refusal, but only with a written reason. */
