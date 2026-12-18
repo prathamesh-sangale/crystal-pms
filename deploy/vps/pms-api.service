@@ -1,0 +1,35 @@
+# /etc/systemd/system/pms-api.service — Crystal PMS API (Fastify) on the shared VPS.
+# The web app is static files served by nginx (see nginx-pms.conf); only the API runs as a process.
+[Unit]
+Description=Crystal PMS API (Fastify/Node)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pms
+WorkingDirectory=/home/pms/app/apps/api
+# Every setting and secret: root-owned, readable by the pms group only (root:pms 640). See pms.env.example.
+EnvironmentFile=/etc/pms/pms.env
+Environment=NODE_ENV=production
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# supabase-js 2.x needs Node 22+ (native WebSocket). The pms user has its own nvm-installed Node 22 —
+# NOT /usr/bin/node (20.x, shared by every other app on this box). If you change the version, change
+# NODE_BIN in deploy.sh too.
+# tsc writes src/** under dist/, so the entry point is dist/src/server.js, not dist/server.js.
+ExecStart=/home/pms/.nvm/versions/node/v22.23.5/bin/node dist/src/server.js
+Restart=always
+RestartSec=5
+# Shared box (~20 apps, little spare memory): a runaway PMS must not take the others down with it.
+# Normal use peaks around 230 MB.
+MemoryMax=1G
+StandardOutput=journal
+StandardError=journal
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=/home/pms/app
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,2 @@
+# Files that run on the Linux VPS must keep LF endings even when checked out on Windows.
+deploy/vps/* text eol=lf

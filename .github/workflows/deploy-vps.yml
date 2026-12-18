@@ -1,0 +1,59 @@
+name: Deploy to VPS (PMS)
+
+# Streams the commit to the VPS as a git-archive package; the server's forced command
+# (/usr/local/sbin/pms-deploy.sh) unpacks, builds, swaps and restarts. The server needs no GitHub
+# access, and the SSH key can run nothing but that script.
+#
+# Until the VPS_SSH_KEY secret and VPS_HOST variable exist this job does nothing and stays green,
+# so it is safe to leave in a repo (or a second remote) that has not been set up. Setup:
+# deploy/vps/README.md.
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+# The VPS also runs ~20 other apps: never build two PMS deploys at once.
+concurrency:
+  group: deploy-vps-pms
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check configuration
+        id: cfg
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST: ${{ vars.VPS_HOST }}
+        run: |
+          if [ -z "${VPS_SSH_KEY:-}" ] || [ -z "${VPS_HOST:-}" ]; then
+            echo "::notice::VPS deploy not configured yet (secret VPS_SSH_KEY / variable VPS_HOST) — skipping."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.skip != 'true'
+      - name: Deploy over SSH
+        if: steps.cfg.outputs.skip != 'true'
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST: ${{ vars.VPS_HOST }}
+          # Optional: the server's ssh-ed25519 host key line ("<ip> ssh-ed25519 AAAA...") so the first
+          # connection is not trusted blindly. Without it the key is fetched with ssh-keyscan.
+          VPS_HOST_KEY: ${{ vars.VPS_HOST_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          if [ -n "${VPS_HOST_KEY:-}" ]; then
+            printf '%s\n' "$VPS_HOST_KEY" >> ~/.ssh/known_hosts
+          else
+            ssh-keyscan -t ed25519 "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          fi
+          echo "deploying $(git rev-parse --short HEAD)"
+          # The remote command word is ignored: authorized_keys forces pms-deploy.sh, which reads the package from stdin.
+          git archive --format=tar.gz HEAD | ssh -i ~/.ssh/id_deploy -o IdentitiesOnly=yes -o BatchMode=yes "root@$VPS_HOST" deploy

@@ -45,10 +45,13 @@ export async function buildApp(): Promise<FastifyInstance> {
       : { transport: undefined, level: env.NODE_ENV === 'test' ? 'silent' : 'info' },
     // Container IDs contain spaces, which arrive percent-encoded.
     routerOptions: { ignoreTrailingSlash: true },
-    // Behind Vercel's proxy, request.ip is otherwise the proxy's own
+    // Behind a proxy, request.ip is otherwise the proxy's own
     // address (constant, shared across unrelated callers) rather than the
     // real visitor's -- rate limiting would key on the wrong thing
-    // entirely. Vercel sets x-forwarded-for correctly, so this is safe.
+    // entirely. This is only safe because the proxy OVERWRITES
+    // x-forwarded-for: Vercel's edge does, and on the VPS nginx-pms.conf
+    // does (`proxy_set_header X-Forwarded-For $remote_addr`). A proxy that
+    // appends instead would let any visitor pick their own address.
     trustProxy: true,
   });
 
