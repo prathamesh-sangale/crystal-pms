@@ -56,6 +56,10 @@ PORT=$(grep -E '^PORT=' "$ENV_FILE" | head -1 | cut -d= -f2- | tr -d '"' || true
 PORT=${PORT:-4020}
 
 STAGE=$(mktemp -d)
+# rsync -a copies this folder's own mode onto $APP_DIR. mktemp makes it 700, which would lock nginx
+# (www-data) out of /home/pms/app/apps/web/dist. 751 = pms full, group read, everyone else may only
+# pass through to a path they already know.
+chmod 751 "$STAGE"
 trap '[ -n "$PKG" ] && rm -f "$PKG"; rm -rf "$STAGE"' EXIT
 tar -xzf "$PKG" -C "$STAGE"
 [ -f "$STAGE/package.json" ] && [ -f "$STAGE/apps/api/package.json" ] || { echo "package is not the PMS code — refusing"; exit 1; }
