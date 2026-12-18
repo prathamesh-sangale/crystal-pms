@@ -20,7 +20,7 @@ set -euo pipefail
 # systemd scope: if a build ever balloons, the kernel kills the build, not somebody else's app.
 # stdin (the package) passes straight through.
 if [ -z "${PMS_DEPLOY_SCOPED:-}" ] && command -v systemd-run >/dev/null 2>&1; then
-  exec systemd-run --scope --quiet -p MemoryMax=3G -p MemorySwapMax=0 env PMS_DEPLOY_SCOPED=1 "$0" "$@"
+  exec systemd-run --scope --quiet -p MemoryMax=4G -p MemorySwapMax=0 env PMS_DEPLOY_SCOPED=1 "$0" "$@"
 fi
 
 APP_DIR=/home/pms/app
@@ -92,30 +92,33 @@ rsync -a --delete --chown="$APP_USER:$APP_USER" \
 echo "code unpacked"
 
 build() {
-  cd "$APP_DIR"
+  # NOTE: `set -e` does NOT apply inside a function that is called from `if !`, so every step below
+  # ends in `|| return 1` — otherwise a failed step is silently ignored and the deploy "succeeds".
+  cd "$APP_DIR" || return 1
   # Build as the pms user with ITS OWN home and npm cache, never root's (shared with other apps).
   # NODE_ENV must stay UNSET here: Vite keeps an externally set NODE_ENV, so "development" would
   # produce a development bundle and "production" would make npm ci skip the build tools.
+  # Heap: inside the memory-capped scope Node defaults to ~1.5 GB, which tsc needs more than.
   local AS_PMS=(sudo -u "$APP_USER" env -u NODE_ENV "HOME=/home/$APP_USER" "PATH=$NODE_BIN:/usr/local/bin:/usr/bin:/bin"
-                "npm_config_cache=/home/$APP_USER/.npm" npm_config_update_notifier=false)
-  local LOCKHASH; LOCKHASH=$(sha256sum package-lock.json | cut -d' ' -f1)
+                "npm_config_cache=/home/$APP_USER/.npm" npm_config_update_notifier=false NODE_OPTIONS=--max-old-space-size=2560)
+  local LOCKHASH; LOCKHASH=$(sha256sum package-lock.json | cut -d' ' -f1) || return 1
   if [ ! -d node_modules ] || [ "$(cat .lockhash 2>/dev/null || true)" != "$LOCKHASH" ]; then
     echo "installing packages (package-lock.json changed)"
-    "${AS_PMS[@]}" nice -n 10 npm ci --include=dev --no-audit --no-fund
-    printf '%s' "$LOCKHASH" | sudo -u "$APP_USER" tee .lockhash >/dev/null
+    "${AS_PMS[@]}" nice -n 10 npm ci --include=dev --no-audit --no-fund || return 1
+    printf '%s' "$LOCKHASH" | sudo -u "$APP_USER" tee .lockhash >/dev/null || return 1
   else
     echo "packages unchanged — skipping npm ci"
   fi
-  "${AS_PMS[@]}" npm run tokens
-  "${AS_PMS[@]}" nice -n 10 npm run build -w @pms/shared
-  "${AS_PMS[@]}" nice -n 10 npm run build -w @pms/api
+  "${AS_PMS[@]}" npm run tokens || return 1
+  "${AS_PMS[@]}" nice -n 10 npm run build -w @pms/shared || return 1
+  "${AS_PMS[@]}" nice -n 10 npm run build -w @pms/api || return 1
   # The web build goes into dist-next and is swapped in only once everything has built, so visitors
-  # never see a half-written site. Heap capped: the box is shared and memory is tight.
+  # never see a half-written site.
   rm -rf apps/web/dist-next
-  "${AS_PMS[@]}" NODE_OPTIONS=--max-old-space-size=3072 nice -n 10 npm run build -w @pms/web -- --outDir dist-next --emptyOutDir
+  "${AS_PMS[@]}" nice -n 10 npm run build -w @pms/web -- --outDir dist-next --emptyOutDir || return 1
   [ -f apps/web/dist-next/index.html ] || { echo "web build produced no index.html"; return 1; }
   [ -f apps/api/dist/src/server.js ] || { echo "api build produced no dist/src/server.js"; return 1; }
-  rm -rf apps/web/dist && mv apps/web/dist-next apps/web/dist
+  rm -rf apps/web/dist && mv apps/web/dist-next apps/web/dist || return 1
 }
 
 if ! build; then echo "BUILD FAILED"; rollback; exit 1; fi
