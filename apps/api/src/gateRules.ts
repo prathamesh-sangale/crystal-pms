@@ -139,6 +139,74 @@ export function evaluateGateOut(allRows: ImsStatusRow[], typeCode?: string | nul
   };
 }
 
+// ---------------------------------------------------------------- DO rules
+//
+// Delivery Order (DO) rules, agreed with the owner 2026-12-18 and switched by
+// GATE_DO_RULES_ENABLED, separate from the IMS rules above:
+//  - Gate Out: the order picked from OMS must have a DO issued. OMS is only
+//    ever read, and the rule fails OPEN like every other one here: when OMS
+//    can't say (down, key without the right realm, order not in its list of
+//    active orders) the gate entry goes through with a warning.
+//  - Gate In: an off-lease container (IMS shows OFFLEASE) must come with a DO
+//    number typed in at the gate. That DO is NOT looked up in OMS.
+// A refusal here can be overridden by an Admin who writes down why.
+
+/** What OMS said about an order's DO. */
+export type DoLookup =
+  | { status: 'issued'; doNumber: string }
+  /** The order is in OMS's active list and has no DO number yet. */
+  | { status: 'missing' }
+  /** OMS couldn't say: unreachable, not configured, key lacks the realm, or the order isn't in its active list. */
+  | { status: 'unknown'; why: string };
+
+export interface DoDecision extends GateDecision {
+  /** The DO to record on the gate entry: OMS's number at Gate Out, the typed one at Gate In. */
+  doNumber: string | null;
+}
+
+export function evaluateGateOutDo(orderNumber: string, lookup: DoLookup): DoDecision {
+  const order = orderNumber.trim() || 'this order';
+  if (lookup.status === 'issued') return { allowed: true, reason: null, warnings: [], doNumber: lookup.doNumber };
+  if (lookup.status === 'missing') {
+    return {
+      allowed: false,
+      reason: `OMS shows no DO issued yet for ${order}. A container can only leave on an order whose DO has been issued.`,
+      warnings: [],
+      doNumber: null,
+    };
+  }
+  return {
+    allowed: true,
+    reason: null,
+    warnings: [`Couldn't confirm a DO for ${order} in OMS (${lookup.why}). Gate-out allowed.`],
+    doNumber: null,
+  };
+}
+
+/** True when any of the container's IMS rows (for the form's Type) says OFFLEASE. */
+export function isOffleaseInIms(allRows: ImsStatusRow[], typeCode?: string | null): boolean {
+  return rowsForType(allRows, typeCode).some((r) => effectiveStatus(r).startsWith('OFFLEASE'));
+}
+
+export function evaluateGateInDo(offlease: boolean | null, doNumber: string): DoDecision {
+  const typed = doNumber.trim();
+  if (offlease === true && typed === '') {
+    return {
+      allowed: false,
+      reason: 'IMS shows this container as off-lease. A DO number is required to gate it in.',
+      warnings: [],
+      doNumber: null,
+    };
+  }
+  // null: IMS couldn't say whether it's off-lease, so the DO can't be required.
+  return { allowed: true, reason: null, warnings: [], doNumber: typed || null };
+}
+
+/** An Admin may override a DO refusal, but only with a written reason. */
+export function doOverrideAccepted(role: string | undefined, reason: unknown): boolean {
+  return role === 'manager' && typeof reason === 'string' && reason.trim().length >= 3;
+}
+
 /** Used when IMS can't be read at all: never block the gate on a Google outage. */
 export function imsUnavailableDecision(kind: 'in' | 'out'): GateDecision {
   return {

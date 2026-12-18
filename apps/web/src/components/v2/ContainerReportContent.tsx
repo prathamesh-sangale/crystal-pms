@@ -72,6 +72,15 @@ function GateLogPanel({ title, entry }: { title: string; entry: GateLogEntry }):
               <dd>{entry.indentRef || '—'}</dd>
             </div>
           )}
+          {(entry.doNumber || entry.doOverride) && (
+            <div style={{ gridColumn: '1 / -1' }}>
+              <dt>Delivery Order (DO)</dt>
+              <dd>
+                {entry.doNumber || 'None'}
+                {entry.doOverride && <span className="subtle"> · Admin override ({entry.doOverride.by}): {entry.doOverride.reason}</span>}
+              </dd>
+            </div>
+          )}
           <div>
             <dt>Customer</dt>
             <dd>{entry.customerName || '—'}</dd>

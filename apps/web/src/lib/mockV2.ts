@@ -356,6 +356,12 @@ export interface GateLogEntry {
   /** Gate Out only: OMS's own transaction type when the order was picked
    * from OMS (e.g. "Tender", which shows as Sale); null when typed by hand. */
   omsTransactionType?: string | null;
+  /** The Delivery Order this movement ran on. Gate Out: OMS's DO number for
+   * the picked order. Gate In: typed at the gate, required for an off-lease
+   * container (not looked up in OMS). Only recorded while the DO rules are on. */
+  doNumber?: string | null;
+  /** Set when an Admin let the entry through although the DO rule refused it. */
+  doOverride?: { reason: string; by: string };
   /** Which screen created this entry: the real Gate In / Gate Out form, or
    * IMS "Add to yard". The IMS-based Gate In rule only applies to the form.
    * Optional because older records don't have it. */

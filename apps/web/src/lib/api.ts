@@ -336,9 +336,11 @@ export const api = {
 
   /** The IMS-based Gate In / Gate Out rule (reads IMS only). `enabled: false`
    * means the rules are switched off and the gate behaves as before. */
-  v2GateCheck: (kind: 'in' | 'out', containerId: string, typeCode?: string) => {
+  v2GateCheck: (kind: 'in' | 'out', containerId: string, typeCode?: string, extra?: { orderNumber?: string; doNumber?: string }) => {
     const params = new URLSearchParams({ kind, containerId });
     if (typeCode) params.set('typeCode', typeCode);
+    if (extra?.orderNumber?.trim()) params.set('orderNumber', extra.orderNumber.trim());
+    if (extra?.doNumber?.trim()) params.set('doNumber', extra.doNumber.trim());
     return request<GateCheckResult>(`/api/v2/gate-check?${params}`);
   },
 
@@ -416,11 +418,29 @@ export interface OmsOrdersResult {
   forContainer: OmsOrder[];
 }
 
+/** The Delivery Order rule's verdict, apart from the IMS one because only
+ * this one can be overridden (by an Admin, with a reason). */
+export interface DoCheck {
+  /** False when the rule has nothing to say: a gate-in that isn't off-lease. */
+  applies: boolean;
+  ok: boolean;
+  reason: string | null;
+  warnings: string[];
+  /** The DO to record: OMS's number at Gate Out, the typed one at Gate In. */
+  doNumber: string | null;
+  /** Gate In only: whether IMS shows the container as off-lease (null = IMS couldn't say). */
+  offlease: boolean | null;
+}
+
 export interface GateCheckResult {
+  /** The IMS-based rules are on. */
   enabled: boolean;
+  /** The Delivery Order rules are on. */
+  doRules?: boolean;
   allowed: boolean;
   reason: string | null;
   warnings: string[];
+  doCheck?: DoCheck | null;
 }
 
 export interface ImsLookupResult {

@@ -68,6 +68,14 @@ const schema = z.object({
   // IMS. Off means gate entries behave exactly as they did before the rules
   // existed.
   GATE_RULES_ENABLED: z.enum(['true', 'false']).optional(),
+  // Off unless exactly "true" — the Delivery Order (DO) rules (gateRules.ts),
+  // agreed with the owner 2026-12-18, separate from the IMS rules above so
+  // either can be switched on alone. Gate Out needs OMS to show a DO issued
+  // for the picked order (reads OMS's `fulfillment` realm, so the OMS key
+  // needs that realm as well as `orders`); Gate In of an off-lease container
+  // needs a DO number typed in (no OMS lookup). Both can be overridden by an
+  // Admin with a written reason. Read-only: nothing is written to OMS or IMS.
+  GATE_DO_RULES_ENABLED: z.enum(['true', 'false']).optional(),
   // Outgoing mail for PMS sign-in codes (mailer.ts): the same mailbox OMS
   // uses. Unset means email-code sign-in is unavailable (password only).
   SMTP_HOST: z.string().optional(),

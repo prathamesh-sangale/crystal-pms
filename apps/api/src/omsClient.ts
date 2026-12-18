@@ -1,5 +1,6 @@
 import { env } from './env.js';
-import { dedupeOrders, isStillOpenDelivered, toOmsOrder, type OmsOrder, type OmsOrderRaw } from './omsOrderSearch.js';
+import type { DoLookup } from './gateRules.js';
+import { dedupeOrders, isStillOpenDelivered, refKey, toOmsOrder, type OmsOrder, type OmsOrderRaw } from './omsOrderSearch.js';
 
 /**
  * Read-only client for OMS's public API (`GET /api/v1/orders`,
@@ -118,4 +119,92 @@ export async function getOrder(ref: string): Promise<OmsOrder | null> {
   if (!res.ok) throw new Error(`OMS answered ${res.status} for order ${ref}.`);
   const body = (await res.json()) as { data?: unknown };
   return isRawOrder(body.data) ? toOmsOrder(body.data) : null;
+}
+
+// ------------------------------------------------------------ delivery orders
+
+/**
+ * Gate Out's DO rule (gateRules.ts) needs each order's DO number, which OMS
+ * only puts in its `/api/v1/fulfillment` list (realm `fulfillment`, ACTIVE orders
+ * only; the `/orders` list has no DO field), so the key needs that realm in
+ * addition to `orders`. Cached 5 minutes with ETags, like the order list.
+ * A key without the realm answers 403, and an order that isn't active isn't in
+ * the list at all: both come back as 'unknown', which the rule treats as a
+ * warning, never a block.
+ */
+interface FulfillmentRaw {
+  ref: string;
+  doNumber?: string | null;
+}
+
+let doCache: { byRef: Map<string, string | null>; fetchedAt: number } | null = null;
+let doInFlight: Promise<Map<string, string | null>> | null = null;
+
+async function fetchFulfillmentDos(): Promise<Map<string, string | null>> {
+  const byRef = new Map<string, string | null>();
+  let hidden = 0;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const offset = page * PAGE_LIMIT;
+    const key = `fulfillment:${offset}`;
+    const cached = pageCache.get(key);
+    const res = await omsGet(`/api/v1/fulfillment?limit=${PAGE_LIMIT}&offset=${offset}`, cached?.etag);
+
+    let entry: PageCacheEntry;
+    if (res.status === 304 && cached) {
+      entry = cached;
+    } else if (res.ok) {
+      const body = (await res.json()) as OmsListBody;
+      const data = Array.isArray(body.data) ? body.data.filter(isRawOrder) : [];
+      entry = { etag: res.headers.get('etag') ?? '', data, total: body.page?.total ?? data.length };
+      if (entry.etag) pageCache.set(key, entry);
+    } else {
+      throw new Error(res.status === 403 ? 'the OMS key does not have the fulfillment realm' : `OMS answered ${res.status} for the fulfillment list`);
+    }
+
+    for (const raw of entry.data as FulfillmentRaw[]) {
+      // OMS leaves out a field the key isn't allowed to see instead of erroring,
+      // so an absent doNumber is "can't tell", never "no DO".
+      if (!('doNumber' in raw)) {
+        hidden++;
+        continue;
+      }
+      const doNumber = typeof raw.doNumber === 'string' ? raw.doNumber.trim() : '';
+      byRef.set(refKey(raw.ref), doNumber || null);
+    }
+    if (entry.data.length === 0 || offset + entry.data.length >= entry.total) break;
+  }
+  if (hidden > 0 && byRef.size === 0) throw new Error('the OMS key is not allowed to see DO numbers');
+  return byRef;
+}
+
+async function getFulfillmentDos(): Promise<Map<string, string | null>> {
+  if (doCache && Date.now() - doCache.fetchedAt < CACHE_TTL_MS) return doCache.byRef;
+  if (doInFlight) return doInFlight;
+  doInFlight = (async () => {
+    try {
+      const byRef = await fetchFulfillmentDos();
+      doCache = { byRef, fetchedAt: Date.now() };
+      return byRef;
+    } catch (err) {
+      if (doCache) return doCache.byRef;
+      throw err;
+    } finally {
+      doInFlight = null;
+    }
+  })();
+  return doInFlight;
+}
+
+/** What OMS says about this order's DO. Never throws: any trouble is 'unknown'. */
+export async function getDoLookup(orderRef: string): Promise<DoLookup> {
+  if (!omsConfigured()) return { status: 'unknown', why: 'OMS is not set up in PMS' };
+  try {
+    const byRef = await getFulfillmentDos();
+    const key = refKey(orderRef);
+    if (!byRef.has(key)) return { status: 'unknown', why: 'the order is not in OMS\'s list of active orders' };
+    const doNumber = byRef.get(key);
+    return doNumber ? { status: 'issued', doNumber } : { status: 'missing' };
+  } catch (err) {
+    return { status: 'unknown', why: err instanceof Error ? err.message : 'OMS could not be reached' };
+  }
 }

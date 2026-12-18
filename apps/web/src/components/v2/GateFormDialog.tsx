@@ -15,7 +15,8 @@ import {
   type MockContainer,
   type MockSurveyField,
 } from '../../lib/mockV2';
-import { api, RequestError, type ImsMatch, type OmsOrder } from '../../lib/api';
+import { api, RequestError, type DoCheck, type ImsMatch, type OmsOrder } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
 import { cx } from '../../lib/cx';
 import { syncGateEntryToLegacy } from '../../lib/legacySync';
 import { istDay } from '../../lib/istDate';
@@ -277,6 +278,13 @@ function OmsOrderSuggestions({
   );
 }
 
+/** What the rule check decided, and what to record on the gate entry. */
+interface RuleOutcome {
+  ok: boolean;
+  doNumber: string | null;
+  override: { reason: string; by: string } | null;
+}
+
 /** One required (or optional "additional") photo tile — shows an upload
  * prompt until a photo's picked, then a real thumbnail via an object URL.
  * Mock-only: nothing here is ever actually uploaded anywhere. */
@@ -415,6 +423,17 @@ export function GateFormDialog({
   // (2026-11-23); this is the actual enforcement those asterisks were
   // supposed to represent.
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  // Delivery Order (DO) rules, when the server has them switched on
+  // (GATE_DO_RULES_ENABLED; `doCheck` stays null otherwise and none of this
+  // shows). Gate Out: OMS must show a DO issued for the order. Gate In: an
+  // off-lease container needs a DO number typed in. Only an Admin can let an
+  // entry through anyway, by writing down why.
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'manager';
+  const [doNumber, setDoNumber] = useState('');
+  const [doCheck, setDoCheck] = useState<DoCheck | null>(null);
+  const [doOverrideReason, setDoOverrideReason] = useState('');
 
   // User Details + Logistics Movement
   const [loggedBy, setLoggedBy] = useState(loggedInEmail ?? '');
@@ -589,6 +608,59 @@ export function GateFormDialog({
     };
   }, [open, isOut, omsEnabled, orderNumber, omsPicked]);
 
+  // Gate In: ask whether IMS shows this container as off-lease, which is what
+  // makes the DO number required. Debounced while the number is typed; the
+  // answer doesn't depend on the DO typed (the form compares that itself).
+  useEffect(() => {
+    if (!open || isOut) return;
+    const trimmed = id.trim();
+    if (trimmed.length < 4) {
+      setDoCheck(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      api
+        .v2GateCheck('in', trimmed, typeCode)
+        .then((res) => {
+          if (!cancelled) setDoCheck(res.doRules ? (res.doCheck ?? null) : null);
+        })
+        .catch(() => {
+          if (!cancelled) setDoCheck(null);
+        });
+    }, 500);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [open, isOut, id, typeCode]);
+
+  // Gate Out: ask OMS (through the server) whether a DO is issued for the
+  // order as it is picked or typed, so the answer shows before Confirm.
+  useEffect(() => {
+    if (!open || !isOut || !container) return;
+    const order = orderNumber.trim();
+    if (!order) {
+      setDoCheck(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      api
+        .v2GateCheck('out', container.id, container.typeCode, { orderNumber: order })
+        .then((res) => {
+          if (!cancelled) setDoCheck(res.doRules ? (res.doCheck ?? null) : null);
+        })
+        .catch(() => {
+          if (!cancelled) setDoCheck(null);
+        });
+    }, 400);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [open, isOut, container, orderNumber]);
+
   const pickOmsOrder = (order: OmsOrder): void => {
     setOrderNumber(order.ref);
     setOrderType(order.orderType);
@@ -610,11 +682,23 @@ export function GateFormDialog({
     if (!location.trim()) next.location = 'Enter the location';
     if (!transporterName.trim()) next.transporterName = 'Enter the transporter name';
     if (!vehicleNumber.trim()) next.vehicleNumber = 'Enter the vehicle number';
+    // The Delivery Order rules (only when the server has them on).
+    if (!isOut && doCheck?.applies && !doNumber.trim() && !overrideValid) next.doNumber = 'Enter the DO number — this container is off-lease';
+    if (isOut && doCheck?.applies && !doCheck.ok && !overrideValid) {
+      next.doOverride = isAdmin ? 'Write why this is going ahead without a DO' : 'No DO is issued in OMS yet. Wait for it, or ask an Admin to override.';
+    }
     return next;
   };
 
+  const overrideValid = isAdmin && doOverrideReason.trim().length >= 3;
+  /** The DO rule is refusing this entry right now (an Admin may still override it). */
+  const doBlocked = Boolean(doCheck?.applies && (isOut ? !doCheck.ok : !doNumber.trim()));
+
   const reset = (): void => {
     setErrors({});
+    setDoNumber('');
+    setDoCheck(null);
+    setDoOverrideReason('');
     setLoggedBy(loggedInEmail ?? '');
     setId('');
     setIdError(null);
@@ -676,18 +760,32 @@ export function GateFormDialog({
    * the same rule again on save, and also lets the entry through when IMS
    * can't be read. Run before any photo is uploaded, so a refused entry
    * leaves nothing behind in Drive. */
-  const passesGateRule = async (kind: 'in' | 'out', containerId: string, type: string): Promise<boolean> => {
+  const passesGateRule = async (kind: 'in' | 'out', containerId: string, type: string): Promise<RuleOutcome> => {
+    const typedDo = kind === 'in' ? doNumber.trim() || null : null;
+    const pass: RuleOutcome = { ok: true, doNumber: typedDo, override: null };
     try {
-      const result = await api.v2GateCheck(kind, containerId, type);
-      if (!result.enabled) return true;
-      if (!result.allowed) {
-        toast.error(kind === 'in' ? 'Gate-in not allowed' : 'Gate-out not allowed', result.reason ?? undefined);
-        return false;
+      const result = await api.v2GateCheck(kind, containerId, type, kind === 'out' ? { orderNumber } : { doNumber });
+      if (result.enabled) {
+        if (!result.allowed) {
+          toast.error(kind === 'in' ? 'Gate-in not allowed' : 'Gate-out not allowed', result.reason ?? undefined);
+          return { ...pass, ok: false };
+        }
+        if (result.warnings.length > 0) toast.toast('warn', 'Check IMS', result.warnings.join(' '));
       }
-      if (result.warnings.length > 0) toast.toast('warn', 'Check IMS', result.warnings.join(' '));
-      return true;
+      const dc = result.doRules ? result.doCheck : null;
+      if (!dc) return pass;
+      if (dc.warnings.length > 0) toast.toast('warn', 'Check OMS', dc.warnings.join(' '));
+      const recorded = kind === 'out' ? dc.doNumber : typedDo;
+      if (dc.applies && !dc.ok) {
+        // Only an Admin who wrote down why may go on without the DO.
+        if (overrideValid) return { ok: true, doNumber: recorded, override: { reason: doOverrideReason.trim(), by: user?.email ?? '' } };
+        setDoCheck(dc);
+        toast.error(kind === 'in' ? 'DO number needed' : 'No DO issued', dc.reason ?? undefined);
+        return { ok: false, doNumber: recorded, override: null };
+      }
+      return { ok: true, doNumber: recorded, override: null };
     } catch {
-      return true;
+      return pass;
     }
   };
 
@@ -708,7 +806,8 @@ export function GateFormDialog({
     setSubmitting(true);
     try {
       // A blank ID becomes a placeholder below, which IMS can't know about.
-      if (trimmedId && !(await passesGateRule('in', trimmedId, typeCode))) return;
+      const rule: RuleOutcome = trimmedId ? await passesGateRule('in', trimmedId, typeCode) : { ok: true, doNumber: doNumber.trim() || null, override: null };
+      if (!rule.ok) return;
       const finalId = trimmedId || `NEW ${Math.floor(Math.random() * 900 + 100)}-${Math.floor(Math.random() * 9)}`;
       const photosResult = await buildPhotos(finalId);
       const lrCopyUrl = await uploadIfPresent(lrCopyFile, finalId);
@@ -739,6 +838,8 @@ export function GateFormDialog({
         cleaningRequired: null,
         estBudget: '',
         remarks,
+        ...(rule.doNumber && { doNumber: rule.doNumber }),
+        ...(rule.override && { doOverride: rule.override }),
         source: 'gate-form',
       };
 
@@ -790,7 +891,8 @@ export function GateFormDialog({
     setErrors({});
     setSubmitting(true);
     try {
-      if (!(await passesGateRule('out', container.id, container.typeCode))) return;
+      const rule = await passesGateRule('out', container.id, container.typeCode);
+      if (!rule.ok) return;
       const photosResult = await buildPhotos(container.id);
       const lrCopyUrl = await uploadIfPresent(lrCopyFile, container.id);
       const now = new Date();
@@ -822,6 +924,8 @@ export function GateFormDialog({
         remarks,
         orderType,
         omsTransactionType: omsPicked?.ref === orderNumber.trim() ? omsPicked.transactionType : null,
+        ...(rule.doNumber && { doNumber: rule.doNumber }),
+        ...(rule.override && { doOverride: rule.override }),
         source: 'gate-form',
       };
       await onGateOut?.(container.id, entry);
@@ -852,6 +956,21 @@ export function GateFormDialog({
     onOpenChange(false);
     reset();
   };
+
+  // Shown only while the DO rule is refusing the entry. An Admin can go on by
+  // writing down why (kept on the gate record); everyone else has to wait for
+  // the DO. The server checks this again on save.
+  const doOverrideBlock = doBlocked ? (
+    isAdmin ? (
+      <Field label="Admin override" required={isOut} error={errors.doOverride} hint="Why is this going ahead without a DO? It's kept on the gate record.">
+        {(props) => <input {...props} value={doOverrideReason} onChange={(e) => setDoOverrideReason(e.target.value)} autoComplete="off" />}
+      </Field>
+    ) : (
+      <Note tone="warn" icon="lock">
+        Only an Admin can continue without a DO.
+      </Note>
+    )
+  ) : null;
 
   const photoGrid = (
     <div>
@@ -1050,11 +1169,32 @@ export function GateFormDialog({
                       </select>
                     )}
                   </Field>
+                  {doCheck?.applies &&
+                    (doCheck.ok ? (
+                      <Note tone="ok" icon="check-circle">
+                        {doCheck.doNumber ? `DO ${doCheck.doNumber} issued in OMS.` : 'A DO is issued for this order.'}
+                      </Note>
+                    ) : (
+                      <Note tone="warn" icon="alert">
+                        {doCheck.reason}
+                      </Note>
+                    ))}
+                  {isOut && doOverrideBlock}
                 </>
               ) : (
-                <Field label="Indent Reference">
-                  {(props) => <input {...props} value={indentRef} onChange={(e) => setIndentRef(e.target.value)} />}
-                </Field>
+                <>
+                  <Field label="Indent Reference">
+                    {(props) => <input {...props} value={indentRef} onChange={(e) => setIndentRef(e.target.value)} />}
+                  </Field>
+                  {doCheck?.applies && (
+                    <>
+                      <Field label="DO number" required error={errors.doNumber} hint="IMS shows this container as off-lease, so a Delivery Order number is needed.">
+                        {(props) => <input {...props} value={doNumber} onChange={(e) => setDoNumber(e.target.value)} autoComplete="off" spellCheck={false} />}
+                      </Field>
+                      {doOverrideBlock}
+                    </>
+                  )}
+                </>
               )}
               <Field label="Customer Name">
                 {(props) => <input {...props} value={customerName} onChange={(e) => setCustomerName(e.target.value)} />}

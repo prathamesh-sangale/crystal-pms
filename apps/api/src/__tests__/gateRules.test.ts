@@ -3,7 +3,17 @@
  * no database: rows are built in memory, so this file is always safe to run.
  */
 import { describe, expect, it } from 'vitest';
-import { evaluateGateIn, evaluateGateOut, imsUnavailableDecision, rowsForType, type ImsStatusRow } from '../gateRules.js';
+import {
+  doOverrideAccepted,
+  evaluateGateIn,
+  evaluateGateInDo,
+  evaluateGateOut,
+  evaluateGateOutDo,
+  imsUnavailableDecision,
+  isOffleaseInIms,
+  rowsForType,
+  type ImsStatusRow,
+} from '../gateRules.js';
 
 const row = (over: Partial<ImsStatusRow>): ImsStatusRow => ({
   containerNo: 'CXRU1040451',
@@ -101,5 +111,71 @@ describe('IMS unavailable', () => {
   it('fails open for both directions', () => {
     expect(imsUnavailableDecision('in').allowed).toBe(true);
     expect(imsUnavailableDecision('out').allowed).toBe(true);
+  });
+});
+
+describe('Gate Out DO rule', () => {
+  it('allows when OMS shows a DO issued, and records its number', () => {
+    const d = evaluateGateOutDo('OR712', { status: 'issued', doNumber: 'DO-0412' });
+    expect(d).toEqual({ allowed: true, reason: null, warnings: [], doNumber: 'DO-0412' });
+  });
+
+  it('refuses when the order is in OMS with no DO yet, naming the order', () => {
+    const d = evaluateGateOutDo('OR712', { status: 'missing' });
+    expect(d.allowed).toBe(false);
+    expect(d.reason).toMatch(/OR712/);
+    expect(d.reason).toMatch(/no DO issued/);
+    expect(d.doNumber).toBeNull();
+  });
+
+  it('fails open with a warning when OMS cannot say', () => {
+    const d = evaluateGateOutDo('OR712', { status: 'unknown', why: 'OMS did not answer' });
+    expect(d.allowed).toBe(true);
+    expect(d.warnings.join(' ')).toMatch(/OMS did not answer/);
+  });
+});
+
+describe('Gate In DO rule (off-lease)', () => {
+  it('detects OFFLEASE in any spelling, for the matching type', () => {
+    for (const current of ['Offlease', 'OFFLEASE', 'OFFLEASE - at customer']) {
+      expect(isOffleaseInIms([row({ current })]), current).toBe(true);
+    }
+    for (const current of ['Stock', 'LEASE', 'WIP', 'In Transit']) {
+      expect(isOffleaseInIms([row({ current })]), current).toBe(false);
+    }
+    // Same number on two units: only the row for the form's Type counts.
+    const rows = [row({ productType: 'Dry', current: 'Stock' }), row({ productType: 'Reefer', current: 'Offlease' })];
+    expect(isOffleaseInIms(rows, 'Reefer')).toBe(true);
+    expect(isOffleaseInIms(rows, 'Dry')).toBe(false);
+  });
+
+  it('refuses an off-lease gate-in with no DO number, even a blank-looking one', () => {
+    for (const typed of ['', '   ']) {
+      const d = evaluateGateInDo(true, typed);
+      expect(d.allowed, JSON.stringify(typed)).toBe(false);
+      expect(d.reason).toMatch(/DO number is required/);
+    }
+  });
+
+  it('allows an off-lease gate-in with a DO number, and records it trimmed', () => {
+    expect(evaluateGateInDo(true, ' DO-77 ')).toEqual({ allowed: true, reason: null, warnings: [], doNumber: 'DO-77' });
+  });
+
+  it('never requires a DO when the container is not off-lease, or IMS cannot say', () => {
+    expect(evaluateGateInDo(false, '').allowed).toBe(true);
+    expect(evaluateGateInDo(null, '').allowed).toBe(true);
+    expect(evaluateGateInDo(false, 'DO-1').doNumber).toBe('DO-1');
+  });
+});
+
+describe('DO override', () => {
+  it('needs an Admin and a written reason', () => {
+    expect(doOverrideAccepted('manager', 'Customer DO is on the way, truck is waiting')).toBe(true);
+    expect(doOverrideAccepted('manager', '')).toBe(false);
+    expect(doOverrideAccepted('manager', '  ')).toBe(false);
+    expect(doOverrideAccepted('manager', undefined)).toBe(false);
+    for (const role of ['supervisor', 'technician', 'viewer', undefined]) {
+      expect(doOverrideAccepted(role, 'a perfectly good reason'), String(role)).toBe(false);
+    }
   });
 });

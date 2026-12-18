@@ -93,7 +93,7 @@ export function isStillOpenDelivered(order: Pick<OmsOrder, 'quantity' | 'deliver
 }
 
 /** The comparable core of an order number: "OR640", "or-640", "Or 640" and "640" all become "640". */
-function refKey(value: string): string {
+export function refKey(value: string): string {
   return value.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^OR/, '');
 }
 

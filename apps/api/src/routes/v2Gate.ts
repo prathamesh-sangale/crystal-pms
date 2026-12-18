@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { authenticate, requireScreen } from '../auth.js';
-import { checkGate, gateRulesEnabled } from '../gateCheck.js';
+import { checkGate, checkGateInDo, checkGateOutDo, gateDoRulesEnabled, gateRulesEnabled } from '../gateCheck.js';
 import { parseOr422 } from '../http.js';
 import { getOpenOrders, getOrder, omsConfigured } from '../omsClient.js';
 import { ordersForContainer, searchOrders, type OmsOrder } from '../omsOrderSearch.js';
@@ -15,6 +15,10 @@ const gateCheckQuerySchema = z.object({
   kind: z.enum(['in', 'out']),
   containerId: z.string().min(1).max(40),
   typeCode: z.string().max(40).optional(),
+  /** Gate Out: the order picked in OMS, for the DO rule. */
+  orderNumber: z.string().max(40).optional(),
+  /** Gate In: the DO number typed so far, for the off-lease DO rule. */
+  doNumber: z.string().max(60).optional(),
 });
 
 /** "OR-640" / "or 640" -> "OR640"; null unless it looks like a whole order number. */
@@ -28,8 +32,9 @@ function exactRefCandidate(q: string): string | null {
  *  - `/api/v2/oms/orders`: Gate Out's order-number search against OMS
  *    (reads OMS only, through a read:core key).
  *  - `/api/v2/gate-check`: the IMS-based Gate In / Gate Out rule (reads IMS
- *    only). Answers `{ enabled: false }` while GATE_RULES_ENABLED isn't
- *    "true", so the form behaves exactly as before.
+ *    only) and the Delivery Order rules (reads OMS and IMS only). Each answers
+ *    as "off" while its own switch (GATE_RULES_ENABLED / GATE_DO_RULES_ENABLED)
+ *    isn't "true", so the form behaves exactly as before.
  * Neither route writes anything, anywhere.
  */
 export async function v2GateRoutes(app: FastifyInstance): Promise<void> {
@@ -60,8 +65,21 @@ export async function v2GateRoutes(app: FastifyInstance): Promise<void> {
   app.get('/api/v2/gate-check', { preHandler: requireScreen('live', 'yard') }, async (request, reply) => {
     const query = await parseOr422(gateCheckQuerySchema, request.query, reply);
     if (!query) return;
-    if (!gateRulesEnabled()) return reply.send({ enabled: false, allowed: true, reason: null, warnings: [] });
-    const decision = await checkGate(query.kind, query.containerId, query.typeCode, request.log);
-    return reply.send({ enabled: true, ...decision });
+    const rulesOn = gateRulesEnabled();
+    const doOn = gateDoRulesEnabled();
+    if (!rulesOn && !doOn) return reply.send({ enabled: false, doRules: false, allowed: true, reason: null, warnings: [] });
+    const decision = rulesOn ? await checkGate(query.kind, query.containerId, query.typeCode, request.log) : { allowed: true, reason: null, warnings: [] };
+
+    // The DO rule's verdict travels separately from the IMS one: only it can be
+    // overridden by an Admin, so the form has to tell the two apart.
+    let doCheck: { applies: boolean; ok: boolean; reason: string | null; warnings: string[]; doNumber: string | null; offlease: boolean | null } | null = null;
+    if (doOn && query.kind === 'out' && query.orderNumber?.trim()) {
+      const d = await checkGateOutDo(query.orderNumber);
+      doCheck = { applies: true, ok: d.allowed, reason: d.reason, warnings: d.warnings, doNumber: d.doNumber, offlease: null };
+    } else if (doOn && query.kind === 'in') {
+      const d = await checkGateInDo(query.containerId, query.typeCode, query.doNumber ?? '', request.log);
+      doCheck = { applies: d.offlease === true, ok: d.allowed, reason: d.reason, warnings: d.warnings, doNumber: d.doNumber, offlease: d.offlease };
+    }
+    return reply.send({ enabled: rulesOn, doRules: doOn, ...decision, doCheck });
   });
 }

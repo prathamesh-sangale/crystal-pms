@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { authenticate, requireScreen, userHasScreen } from '../auth.js';
-import { checkGate, gateRulesEnabled } from '../gateCheck.js';
+import { checkGate, doRuleRefusal, gateDoRulesEnabled, gateRulesEnabled } from '../gateCheck.js';
 import { notFound, parseOr422 } from '../http.js';
 import { supabase } from '../supabase.js';
 import { recordTntCompletions } from '../tntRecords.js';
@@ -224,6 +224,14 @@ export async function v2ContainerRoutes(app: FastifyInstance): Promise<void> {
       }
     }
 
+    // The Delivery Order rule for an off-lease gate-in (gateRules.ts): needs a
+    // DO number unless an Admin overrode it with a written reason. Only for a
+    // real form entry, only while GATE_DO_RULES_ENABLED is on. Reads IMS only.
+    if (gateDoRulesEnabled() && body.gateIn?.source === 'gate-form') {
+      const refusal = await doRuleRefusal('in', body.gateIn, { containerId: body.id, typeCode: body.typeCode, role: request.user.role }, request.log);
+      if (refusal) return reply.code(409).send({ error: 'gate_rule', message: refusal });
+    }
+
     const { error: containerErr } = await supabase()
       .from('containers')
       .insert({
@@ -329,6 +337,15 @@ export async function v2ContainerRoutes(app: FastifyInstance): Promise<void> {
       if (!decision.allowed) {
         return reply.code(409).send({ error: 'gate_rule', message: decision.reason ?? 'IMS does not allow this gate-out.' });
       }
+    }
+
+    // The Delivery Order rule for a gate-out (gateRules.ts): OMS must show a DO
+    // issued for the order, unless an Admin overrode it with a written reason.
+    // Only for a real form entry, only while GATE_DO_RULES_ENABLED is on. Reads
+    // OMS only; fails open when OMS can't say.
+    if (gateDoRulesEnabled() && body.gateOut && body.gateOut.source === 'gate-form') {
+      const refusal = await doRuleRefusal('out', body.gateOut, { containerId: id, typeCode: null, role: request.user.role }, request.log);
+      if (refusal) return reply.code(409).send({ error: 'gate_rule', message: refusal });
     }
 
     // "Ready" without a photo was only ever a client-side rule (the Mark
