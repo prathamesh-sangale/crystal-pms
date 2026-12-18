@@ -336,11 +336,12 @@ export const api = {
 
   /** The IMS-based Gate In / Gate Out rule (reads IMS only). `enabled: false`
    * means the rules are switched off and the gate behaves as before. */
-  v2GateCheck: (kind: 'in' | 'out', containerId: string, typeCode?: string, extra?: { orderNumber?: string; doNumber?: string }) => {
+  v2GateCheck: (kind: 'in' | 'out', containerId: string, typeCode?: string, extra?: { orderNumber?: string; doNumber?: string; arrival?: 'new' | 'offlease' }) => {
     const params = new URLSearchParams({ kind, containerId });
     if (typeCode) params.set('typeCode', typeCode);
     if (extra?.orderNumber?.trim()) params.set('orderNumber', extra.orderNumber.trim());
     if (extra?.doNumber?.trim()) params.set('doNumber', extra.doNumber.trim());
+    if (extra?.arrival) params.set('arrival', extra.arrival);
     return request<GateCheckResult>(`/api/v2/gate-check?${params}`);
   },
 
@@ -428,7 +429,7 @@ export interface DoCheck {
   warnings: string[];
   /** The DO to record: OMS's number at Gate Out, the typed one at Gate In. */
   doNumber: string | null;
-  /** Gate In only: whether IMS shows the container as off-lease (null = IMS couldn't say). */
+  /** Gate In only, and only when no arrival was sent: whether IMS shows the container as off-lease (null = IMS wasn't asked or couldn't say). */
   offlease: boolean | null;
 }
 

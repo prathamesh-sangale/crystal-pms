@@ -147,8 +147,9 @@ export function evaluateGateOut(allRows: ImsStatusRow[], typeCode?: string | nul
 //    ever read, and the rule fails OPEN like every other one here: when OMS
 //    can't say (down, key without the right realm, order not in its list of
 //    active orders) the gate entry goes through with a warning.
-//  - Gate In: an off-lease container (IMS shows OFFLEASE) must come with a DO
-//    number typed in at the gate. That DO is NOT looked up in OMS.
+//  - Gate In: a container the gate person marks "Off-lease return" (IMS only
+//    pre-selects it) must come with a DO number typed in. That DO is NOT
+//    looked up in OMS.
 // A refusal here can be overridden by an Admin who writes down why.
 
 /** What OMS said about an order's DO. */
@@ -188,17 +189,31 @@ export function isOffleaseInIms(allRows: ImsStatusRow[], typeCode?: string | nul
   return rowsForType(allRows, typeCode).some((r) => effectiveStatus(r).startsWith('OFFLEASE'));
 }
 
-export function evaluateGateInDo(offlease: boolean | null, doNumber: string): DoDecision {
+/** What the gate person picked on the Gate In form. */
+export type ArrivalType = 'new' | 'offlease';
+
+/**
+ * Does this Gate In need a DO? The person at the gate chooses "New" or
+ * "Off-lease return" and that choice decides. When there is no choice (an
+ * older client), IMS's OFFLEASE status stands in for it; null = nobody can say.
+ */
+export function gateInNeedsDo(arrival: unknown, imsOfflease: boolean | null): boolean | null {
+  if (arrival === 'offlease') return true;
+  if (arrival === 'new') return false;
+  return imsOfflease;
+}
+
+export function evaluateGateInDo(needsDo: boolean | null, doNumber: string): DoDecision {
   const typed = doNumber.trim();
-  if (offlease === true && typed === '') {
+  if (needsDo === true && typed === '') {
     return {
       allowed: false,
-      reason: 'IMS shows this container as off-lease. A DO number is required to gate it in.',
+      reason: 'This is an off-lease return. A DO number is required to gate it in.',
       warnings: [],
       doNumber: null,
     };
   }
-  // null: IMS couldn't say whether it's off-lease, so the DO can't be required.
+  // null: nobody could say whether it's off-lease, so the DO can't be required.
   return { allowed: true, reason: null, warnings: [], doNumber: typed || null };
 }
 

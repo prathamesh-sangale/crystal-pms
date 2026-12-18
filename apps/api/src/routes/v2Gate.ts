@@ -19,6 +19,8 @@ const gateCheckQuerySchema = z.object({
   orderNumber: z.string().max(40).optional(),
   /** Gate In: the DO number typed so far, for the off-lease DO rule. */
   doNumber: z.string().max(60).optional(),
+  /** Gate In: what the gate person chose, which decides whether a DO is needed. */
+  arrival: z.enum(['new', 'offlease']).optional(),
 });
 
 /** "OR-640" / "or 640" -> "OR640"; null unless it looks like a whole order number. */
@@ -77,8 +79,8 @@ export async function v2GateRoutes(app: FastifyInstance): Promise<void> {
       const d = await checkGateOutDo(query.orderNumber);
       doCheck = { applies: true, ok: d.allowed, reason: d.reason, warnings: d.warnings, doNumber: d.doNumber, offlease: null };
     } else if (doOn && query.kind === 'in') {
-      const d = await checkGateInDo(query.containerId, query.typeCode, query.doNumber ?? '', request.log);
-      doCheck = { applies: d.offlease === true, ok: d.allowed, reason: d.reason, warnings: d.warnings, doNumber: d.doNumber, offlease: d.offlease };
+      const d = await checkGateInDo(query.containerId, query.typeCode, query.doNumber ?? '', query.arrival, request.log);
+      doCheck = { applies: d.needsDo === true, ok: d.allowed, reason: d.reason, warnings: d.warnings, doNumber: d.doNumber, offlease: d.imsOfflease };
     }
     return reply.send({ enabled: rulesOn, doRules: doOn, ...decision, doCheck });
   });

@@ -71,6 +71,25 @@ describe('Gate In: an off-lease container needs a DO number', () => {
     expect(await doRuleRefusal('in', { doOverride: { reason: 'DO to follow by email' } }, ctx('supervisor'))).toMatch(/DO number is required/);
   });
 
+  it('an "Off-lease return" choice needs a DO whatever IMS says, and IMS is not even asked', async () => {
+    findMasterSheetStatus.mockResolvedValue([imsRow('Stock')]);
+    expect(await doRuleRefusal('in', { arrivalType: 'offlease' }, ctx('supervisor'))).toMatch(/DO number is required/);
+    expect(await doRuleRefusal('in', { arrivalType: 'offlease', doNumber: 'DO-5' }, ctx('supervisor'))).toBeNull();
+    expect(findMasterSheetStatus).not.toHaveBeenCalled();
+  });
+
+  it('a "New" choice never needs a DO, even when IMS still says off-lease', async () => {
+    findMasterSheetStatus.mockResolvedValue([imsRow('OFFLEASE')]);
+    expect(await doRuleRefusal('in', { arrivalType: 'new' }, ctx('supervisor'))).toBeNull();
+    expect(findMasterSheetStatus).not.toHaveBeenCalled();
+  });
+
+  it('an Admin can override an off-lease return with a written reason', async () => {
+    const entry = { arrivalType: 'offlease', doOverride: { reason: 'DO to follow by email' } };
+    expect(await doRuleRefusal('in', entry, ctx('manager'))).toBeNull();
+    expect(await doRuleRefusal('in', entry, ctx('supervisor'))).toMatch(/DO number is required/);
+  });
+
   it('never requires a DO for a container that is not off-lease', async () => {
     for (const current of ['Stock', 'WIP', 'In Transit', 'LEASE']) {
       findMasterSheetStatus.mockResolvedValue([imsRow(current)]);

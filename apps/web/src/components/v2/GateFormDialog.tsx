@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   formatSurveyDate,
   GATE_PHOTO_SLOTS,
@@ -434,6 +434,13 @@ export function GateFormDialog({
   const [doNumber, setDoNumber] = useState('');
   const [doCheck, setDoCheck] = useState<DoCheck | null>(null);
   const [doOverrideReason, setDoOverrideReason] = useState('');
+  // Gate In: the gate person says whether this is a new container or an
+  // off-lease return, and an off-lease return can't be saved without a DO
+  // number. IMS only pre-selects it (until the person picks for themselves).
+  const [doRulesOn, setDoRulesOn] = useState(false);
+  const [arrival, setArrival] = useState<'new' | 'offlease'>('new');
+  const arrivalPicked = useRef(false);
+  const [imsOffLease, setImsOffLease] = useState<boolean | null>(null);
 
   // User Details + Logistics Movement
   const [loggedBy, setLoggedBy] = useState(loggedInEmail ?? '');
@@ -608,27 +615,33 @@ export function GateFormDialog({
     };
   }, [open, isOut, omsEnabled, orderNumber, omsPicked]);
 
-  // Gate In: ask whether IMS shows this container as off-lease, which is what
-  // makes the DO number required. Debounced while the number is typed; the
-  // answer doesn't depend on the DO typed (the form compares that itself).
+  // Gate In: learn whether the DO rules are on (which is what shows the
+  // Arrival choice), and whether IMS shows this container as off-lease (which
+  // pre-selects "Off-lease return" until the person picks for themselves).
+  // Debounced while the number is typed. With no number yet, a placeholder
+  // is asked just to learn that the rules are on.
   useEffect(() => {
     if (!open || isOut) return;
     const trimmed = id.trim();
-    if (trimmed.length < 4) {
-      setDoCheck(null);
-      return;
-    }
+    const real = trimmed.length >= 4;
     let cancelled = false;
-    const timer = window.setTimeout(() => {
-      api
-        .v2GateCheck('in', trimmed, typeCode)
-        .then((res) => {
-          if (!cancelled) setDoCheck(res.doRules ? (res.doCheck ?? null) : null);
-        })
-        .catch(() => {
-          if (!cancelled) setDoCheck(null);
-        });
-    }, 500);
+    const timer = window.setTimeout(
+      () => {
+        api
+          .v2GateCheck('in', real ? trimmed : 'NEW-ARRIVAL', typeCode)
+          .then((res) => {
+            if (cancelled) return;
+            setDoRulesOn(Boolean(res.doRules));
+            const ims = real ? (res.doCheck?.offlease ?? null) : null;
+            setImsOffLease(ims);
+            if (ims !== null && !arrivalPicked.current) setArrival(ims ? 'offlease' : 'new');
+          })
+          .catch(() => {
+            if (!cancelled) setDoRulesOn(false);
+          });
+      },
+      real ? 500 : 0
+    );
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
@@ -683,7 +696,7 @@ export function GateFormDialog({
     if (!transporterName.trim()) next.transporterName = 'Enter the transporter name';
     if (!vehicleNumber.trim()) next.vehicleNumber = 'Enter the vehicle number';
     // The Delivery Order rules (only when the server has them on).
-    if (!isOut && doCheck?.applies && !doNumber.trim() && !overrideValid) next.doNumber = 'Enter the DO number — this container is off-lease';
+    if (!isOut && needsDo && !doNumber.trim() && !overrideValid) next.doNumber = 'Enter the DO number — an off-lease return needs one';
     if (isOut && doCheck?.applies && !doCheck.ok && !overrideValid) {
       next.doOverride = isAdmin ? 'Write why this is going ahead without a DO' : 'No DO is issued in OMS yet. Wait for it, or ask an Admin to override.';
     }
@@ -691,14 +704,19 @@ export function GateFormDialog({
   };
 
   const overrideValid = isAdmin && doOverrideReason.trim().length >= 3;
+  /** Gate In: the gate person marked this an off-lease return, so it needs a DO number. */
+  const needsDo = !isOut && doRulesOn && arrival === 'offlease';
   /** The DO rule is refusing this entry right now (an Admin may still override it). */
-  const doBlocked = Boolean(doCheck?.applies && (isOut ? !doCheck.ok : !doNumber.trim()));
+  const doBlocked = isOut ? Boolean(doCheck?.applies && !doCheck.ok) : needsDo && !doNumber.trim();
 
   const reset = (): void => {
     setErrors({});
     setDoNumber('');
     setDoCheck(null);
     setDoOverrideReason('');
+    setArrival('new');
+    arrivalPicked.current = false;
+    setImsOffLease(null);
     setLoggedBy(loggedInEmail ?? '');
     setId('');
     setIdError(null);
@@ -764,7 +782,7 @@ export function GateFormDialog({
     const typedDo = kind === 'in' ? doNumber.trim() || null : null;
     const pass: RuleOutcome = { ok: true, doNumber: typedDo, override: null };
     try {
-      const result = await api.v2GateCheck(kind, containerId, type, kind === 'out' ? { orderNumber } : { doNumber });
+      const result = await api.v2GateCheck(kind, containerId, type, kind === 'out' ? { orderNumber } : { doNumber, arrival });
       if (result.enabled) {
         if (!result.allowed) {
           toast.error(kind === 'in' ? 'Gate-in not allowed' : 'Gate-out not allowed', result.reason ?? undefined);
@@ -838,6 +856,7 @@ export function GateFormDialog({
         cleaningRequired: null,
         estBudget: '',
         remarks,
+        ...(doRulesOn && { arrivalType: arrival }),
         ...(rule.doNumber && { doNumber: rule.doNumber }),
         ...(rule.override && { doOverride: rule.override }),
         source: 'gate-form',
@@ -1183,12 +1202,32 @@ export function GateFormDialog({
                 </>
               ) : (
                 <>
+                  {doRulesOn && (
+                    <Field
+                      label="Arrival"
+                      hint={imsOffLease ? 'IMS shows this container as off-lease.' : 'An off-lease return needs a DO number.'}
+                    >
+                      {(props) => (
+                        <select
+                          {...props}
+                          value={arrival}
+                          onChange={(e) => {
+                            arrivalPicked.current = true;
+                            setArrival(e.target.value as 'new' | 'offlease');
+                          }}
+                        >
+                          <option value="new">New container</option>
+                          <option value="offlease">Off-lease return</option>
+                        </select>
+                      )}
+                    </Field>
+                  )}
                   <Field label="Indent Reference">
                     {(props) => <input {...props} value={indentRef} onChange={(e) => setIndentRef(e.target.value)} />}
                   </Field>
-                  {doCheck?.applies && (
+                  {needsDo && (
                     <>
-                      <Field label="DO number" required error={errors.doNumber} hint="IMS shows this container as off-lease, so a Delivery Order number is needed.">
+                      <Field label="DO number" required error={errors.doNumber} hint="Delivery Order number for this off-lease return.">
                         {(props) => <input {...props} value={doNumber} onChange={(e) => setDoNumber(e.target.value)} autoComplete="off" spellCheck={false} />}
                       </Field>
                       {doOverrideBlock}

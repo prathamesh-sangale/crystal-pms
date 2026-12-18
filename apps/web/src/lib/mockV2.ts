@@ -358,8 +358,10 @@ export interface GateLogEntry {
   omsTransactionType?: string | null;
   /** The Delivery Order this movement ran on. Gate Out: OMS's DO number for
    * the picked order. Gate In: typed at the gate, required for an off-lease
-   * container (not looked up in OMS). Only recorded while the DO rules are on. */
+   * return (not looked up in OMS). Only recorded while the DO rules are on. */
   doNumber?: string | null;
+  /** Gate In only, while the DO rules are on: what the gate person chose. An off-lease return needs a DO number. */
+  arrivalType?: 'new' | 'offlease';
   /** Set when an Admin let the entry through although the DO rule refused it. */
   doOverride?: { reason: string; by: string };
   /** Which screen created this entry: the real Gate In / Gate Out form, or

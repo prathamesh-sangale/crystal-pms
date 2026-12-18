@@ -9,6 +9,7 @@ import {
   evaluateGateInDo,
   evaluateGateOut,
   evaluateGateOutDo,
+  gateInNeedsDo,
   imsUnavailableDecision,
   isOffleaseInIms,
   rowsForType,
@@ -165,6 +166,21 @@ describe('Gate In DO rule (off-lease)', () => {
     expect(evaluateGateInDo(false, '').allowed).toBe(true);
     expect(evaluateGateInDo(null, '').allowed).toBe(true);
     expect(evaluateGateInDo(false, 'DO-1').doNumber).toBe('DO-1');
+  });
+});
+
+describe('Gate In: who decides that a DO is needed', () => {
+  it('the gate person\'s choice wins over IMS, either way', () => {
+    expect(gateInNeedsDo('offlease', false)).toBe(true);
+    expect(gateInNeedsDo('offlease', null)).toBe(true);
+    expect(gateInNeedsDo('new', true)).toBe(false);
+  });
+
+  it('falls back to IMS when there is no choice, and stays unknown when IMS cannot say', () => {
+    expect(gateInNeedsDo(undefined, true)).toBe(true);
+    expect(gateInNeedsDo(undefined, false)).toBe(false);
+    expect(gateInNeedsDo(undefined, null)).toBeNull();
+    expect(gateInNeedsDo('anything else', true)).toBe(true);
   });
 });
 

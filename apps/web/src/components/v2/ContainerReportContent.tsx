@@ -72,9 +72,9 @@ function GateLogPanel({ title, entry }: { title: string; entry: GateLogEntry }):
               <dd>{entry.indentRef || '—'}</dd>
             </div>
           )}
-          {(entry.doNumber || entry.doOverride) && (
+          {(entry.doNumber || entry.doOverride || entry.arrivalType === 'offlease') && (
             <div style={{ gridColumn: '1 / -1' }}>
-              <dt>Delivery Order (DO)</dt>
+              <dt>Delivery Order (DO){entry.arrivalType === 'offlease' ? ' · off-lease return' : ''}</dt>
               <dd>
                 {entry.doNumber || 'None'}
                 {entry.doOverride && <span className="subtle"> · Admin override ({entry.doOverride.by}): {entry.doOverride.reason}</span>}

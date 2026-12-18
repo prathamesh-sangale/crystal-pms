@@ -6,8 +6,10 @@ import {
   evaluateGateInDo,
   evaluateGateOut,
   evaluateGateOutDo,
+  gateInNeedsDo,
   imsUnavailableDecision,
   isOffleaseInIms,
+  type ArrivalType,
   type DoDecision,
   type GateDecision,
 } from './gateRules.js';
@@ -59,10 +61,22 @@ export async function checkGateOutDo(orderNumber: string): Promise<DoDecision> {
   return evaluateGateOutDo(orderNumber, await getDoLookup(orderNumber));
 }
 
-/** Gate In: an off-lease container needs a DO number. Reads IMS only; OMS isn't asked. */
-export async function checkGateInDo(containerId: string, typeCode: string | null | undefined, doNumber: string, log?: FastifyBaseLogger): Promise<DoDecision & { offlease: boolean | null }> {
-  const offlease = await imsIsOffLease(containerId, typeCode, log);
-  return { ...evaluateGateInDo(offlease, doNumber), offlease };
+/**
+ * Gate In: a container marked "Off-lease return" needs a DO number. The gate
+ * person's choice decides; IMS is only asked (read-only) when no choice was
+ * sent, and its answer comes back as `imsOfflease` so the form can pre-select
+ * the choice. OMS isn't asked.
+ */
+export async function checkGateInDo(
+  containerId: string,
+  typeCode: string | null | undefined,
+  doNumber: string,
+  arrival: ArrivalType | undefined,
+  log?: FastifyBaseLogger
+): Promise<DoDecision & { needsDo: boolean | null; imsOfflease: boolean | null }> {
+  const imsOfflease = arrival ? null : await imsIsOffLease(containerId, typeCode, log);
+  const needsDo = gateInNeedsDo(arrival, imsOfflease);
+  return { ...evaluateGateInDo(needsDo, doNumber), needsDo, imsOfflease };
 }
 
 /**
@@ -79,7 +93,7 @@ export async function doRuleRefusal(
   const decision =
     kind === 'out'
       ? await checkGateOutDo(typeof entry.orderNumber === 'string' ? entry.orderNumber : '')
-      : await checkGateInDo(ctx.containerId, ctx.typeCode, typeof entry.doNumber === 'string' ? entry.doNumber : '', log);
+      : await checkGateInDo(ctx.containerId, ctx.typeCode, typeof entry.doNumber === 'string' ? entry.doNumber : '', entry.arrivalType === 'offlease' || entry.arrivalType === 'new' ? entry.arrivalType : undefined, log);
   if (decision.allowed) return null;
   const override = entry.doOverride as { reason?: unknown } | undefined;
   if (doOverrideAccepted(ctx.role, override?.reason)) return null;
