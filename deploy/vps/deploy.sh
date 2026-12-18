@@ -78,6 +78,11 @@ rollback() {
     tar -xzf "$PREV" -C "$APP_DIR"
     chown -R "$APP_USER:$APP_USER" "$APP_DIR/apps/api/dist" "$APP_DIR/apps/web/dist" "$APP_DIR/packages/shared/dist" 2>/dev/null || true
     systemctl restart "$SERVICE" || true
+    for _ in $(seq 1 30); do
+      if curl -fsS -o /dev/null "http://127.0.0.1:${PORT}/api/health"; then echo "rolled back — previous build is healthy"; return 0; fi
+      sleep 2
+    done
+    echo "ROLLBACK DID NOT COME UP HEALTHY — check: journalctl -u $SERVICE -n 50"
   else
     echo "no previous build was kept — nothing to roll back to"
   fi
