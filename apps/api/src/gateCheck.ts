@@ -4,6 +4,7 @@ import {
   doOverrideAccepted,
   evaluateGateIn,
   evaluateGateInDo,
+  evaluateGateInDoRecord,
   evaluateGateOut,
   evaluateGateOutDo,
   gateInNeedsDo,
@@ -15,6 +16,7 @@ import {
 } from './gateRules.js';
 import { findMasterSheetStatus } from './imsLookup.js';
 import { getDoLookup } from './omsClient.js';
+import { getDoForOrder, getDoRecord, tmsConfigured } from './tmsClient.js';
 
 /** Off unless GATE_RULES_ENABLED is exactly "true": gate entries behave as before. */
 export function gateRulesEnabled(): boolean {
@@ -56,16 +58,22 @@ export async function imsIsOffLease(containerId: string, typeCode: string | null
   }
 }
 
-/** Gate Out: does OMS show a DO issued for the order? Reads OMS only. */
+/**
+ * Gate Out: is there a DO for the order? TMS is where DOs are raised, so it is
+ * asked first; OMS's fulfillment list is only the fallback when TMS isn't set
+ * up in PMS. Read-only either way.
+ */
 export async function checkGateOutDo(orderNumber: string): Promise<DoDecision> {
-  return evaluateGateOutDo(orderNumber, await getDoLookup(orderNumber));
+  if (tmsConfigured()) return evaluateGateOutDo(orderNumber, await getDoForOrder(orderNumber), 'TMS');
+  return evaluateGateOutDo(orderNumber, await getDoLookup(orderNumber), 'OMS');
 }
 
 /**
  * Gate In: a container marked "Off-lease return" needs a DO number. The gate
  * person's choice decides; IMS is only asked (read-only) when no choice was
  * sent, and its answer comes back as `imsOfflease` so the form can pre-select
- * the choice. OMS isn't asked.
+ * the choice. When the choice needs a DO and TMS is set up, the typed DO is
+ * checked against TMS (real, Offlease, names this container).
  */
 export async function checkGateInDo(
   containerId: string,
@@ -76,7 +84,11 @@ export async function checkGateInDo(
 ): Promise<DoDecision & { needsDo: boolean | null; imsOfflease: boolean | null }> {
   const imsOfflease = arrival ? null : await imsIsOffLease(containerId, typeCode, log);
   const needsDo = gateInNeedsDo(arrival, imsOfflease);
-  return { ...evaluateGateInDo(needsDo, doNumber), needsDo, imsOfflease };
+  const typed = evaluateGateInDo(needsDo, doNumber);
+  if (typed.allowed && needsDo === true && typed.doNumber && tmsConfigured()) {
+    return { ...evaluateGateInDoRecord(containerId, typed.doNumber, await getDoRecord(typed.doNumber)), needsDo, imsOfflease };
+  }
+  return { ...typed, needsDo, imsOfflease };
 }
 
 /**

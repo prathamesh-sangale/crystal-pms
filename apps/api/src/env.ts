@@ -68,12 +68,19 @@ const schema = z.object({
   // IMS. Off means gate entries behave exactly as they did before the rules
   // existed.
   GATE_RULES_ENABLED: z.enum(['true', 'false']).optional(),
+  // Optional — the Delivery Order lookup against TMS (tmsClient.ts), where
+  // DOs are raised. Read-only key with scope `orders`, issued from TMS's
+  // Super Admin > API Keys. TMS_API_URL is the site root, e.g.
+  // https://tms.crystalgrp.xyz (no /api/v1). Both unset: Gate Out falls back
+  // to OMS's own DO list, and Gate In only requires a DO number to be typed.
+  TMS_API_URL: z.string().min(1).optional(),
+  TMS_API_KEY: z.string().min(1).optional(),
   // Off unless exactly "true" — the Delivery Order (DO) rules (gateRules.ts),
   // agreed with the owner 2026-12-18, separate from the IMS rules above so
-  // either can be switched on alone. Gate Out needs OMS to show a DO issued
-  // for the picked order (reads OMS's `fulfillment` realm, so the OMS key
-  // needs that realm as well as `orders`); Gate In of an off-lease container
-  // needs a DO number typed in (no OMS lookup). Both can be overridden by an
+  // either can be switched on alone. Gate Out needs a DO for the
+  // picked order (found in TMS; without TMS, in OMS's `fulfillment` realm);
+  // Gate In of an off-lease return needs a DO number typed in, checked
+  // against TMS when TMS is set up. Both can be overridden by an
   // Admin with a written reason. Read-only: nothing is written to OMS or IMS.
   GATE_DO_RULES_ENABLED: z.enum(['true', 'false']).optional(),
   // Outgoing mail for PMS sign-in codes (mailer.ts): the same mailbox OMS
